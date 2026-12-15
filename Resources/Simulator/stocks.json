@@ -40,8 +40,8 @@
   "encSha": "9d214c1871fc2f42",
   "plainSha": "8353c82b25027628",
   "d2x5": false,
-  "sp": "0x20574152",
-  "rst": "0x494d7a43",
+  "sp": null,
+  "rst": null,
   "note": ""
  },
  {
@@ -55,8 +55,8 @@
   "encSha": "7aa6211224d10263",
   "plainSha": "7aa6211224d10263",
   "d2x5": false,
-  "sp": "0xe402a37d",
-  "rst": "0xd9660393",
+  "sp": null,
+  "rst": null,
   "note": "未加密/解密失败"
  },
  {
@@ -70,8 +70,8 @@
   "encSha": "2aa29b9a9af544f9",
   "plainSha": "2aa29b9a9af544f9",
   "d2x5": false,
-  "sp": "0xd6a8564a",
-  "rst": "0x391be98",
+  "sp": null,
+  "rst": null,
   "note": "未加密/解密失败"
  },
  {
@@ -85,8 +85,8 @@
   "encSha": "6517df9504977b51",
   "plainSha": "131f5cce21b0cf33",
   "d2x5": false,
-  "sp": "0x20574152",
-  "rst": "0x30583432",
+  "sp": null,
+  "rst": null,
   "note": ""
  },
  {
@@ -100,8 +100,8 @@
   "encSha": "87b9c481a582a1d8",
   "plainSha": "1f17d6fc59087366",
   "d2x5": false,
-  "sp": "0x20574152",
-  "rst": "0x30583432",
+  "sp": null,
+  "rst": null,
   "note": ""
  },
  {
@@ -115,8 +115,8 @@
   "encSha": "ebfda3f868fcdd39",
   "plainSha": "2bfe3a328c14d395",
   "d2x5": false,
-  "sp": "0x20574152",
-  "rst": "0x32583244",
+  "sp": null,
+  "rst": null,
   "note": ""
  },
  {
@@ -130,8 +130,8 @@
   "encSha": "e883afc6b67257df",
   "plainSha": "e883afc6b67257df",
   "d2x5": false,
-  "sp": "0xf9397859",
-  "rst": "0xacc7bcd2",
+  "sp": null,
+  "rst": null,
   "note": "未加密/解密失败"
  },
  {
@@ -145,8 +145,8 @@
   "encSha": "05ce8df3d7e98729",
   "plainSha": "c1a4db8538d83ac8",
   "d2x5": false,
-  "sp": "0x20574152",
-  "rst": "0x52503539",
+  "sp": null,
+  "rst": null,
   "note": ""
  }
 ]
