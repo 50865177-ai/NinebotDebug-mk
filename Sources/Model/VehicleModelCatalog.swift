@@ -7,6 +7,7 @@ enum VehicleModelCatalog {
         ("2PDE", "MzMIX 2025"),
         ("2PDA", "MzMAX 2025"),
         ("0WDA", "MzMIX 2024"),
+        ("0PDB", "Nz MIX"),
         ("2PDD", "Mz110"),
         ("2VDA", "MMAX110 Mk2"),
         ("2PDA", "MMAX2 110P"),
@@ -65,6 +66,7 @@ enum VehicleModelCatalog {
     static func firmwareProfiles(for serial: String?) -> [FirmwareProfile] {
         switch normalize(serial).prefix(4) {
         case "0WDA": return [.mzmix2024, .untested]
+        case "0PDB": return [.nzmix]
         case "4LDA", "4LDB": return [.mz3_30]
         case "36DB": return [.fz3_110]
         case "36DC": return [.fz330]
