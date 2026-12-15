@@ -438,7 +438,9 @@ final class AppModel: ObservableObject {
                 authenticated = true
                 status = "认证成功，可以执行固件操作"
                 appendLog("[AUTH] 使用本机密钥完成认证")
+                startSessionTasks()
             } catch {
+                sessionTask?.cancel()
                 authenticated = false
                 status = error.localizedDescription
                 appendLog("[AUTH] 失败：\(error.localizedDescription)")
@@ -481,6 +483,7 @@ final class AppModel: ObservableObject {
                 authenticated = true
                 status = "配对成功，密钥已保存到 Keychain"
                 appendLog("[PAIR] 临时配对成功，密钥已写入 Keychain")
+                startSessionTasks()
                 alert = AlertState(title: "配对成功", message: "车辆密钥已保存。下次连接后，点「使用本机密钥登录」完成认证。")
             } catch {
                 status = error.localizedDescription
