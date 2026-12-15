@@ -35,7 +35,7 @@ struct RootView: View {
                 authSection
                 writeSection
                 tftSection
-                bgfSection
+                BatteryProfileSection(model: model)
                 if model.profile == .mz3_30 {
                     mz3Section
                         .disabled(!model.canUseMz3Display)
@@ -695,64 +695,6 @@ struct RootView: View {
                     Text("\(model.profile.rawValue) 无内置 TFT 固件，可选择自定义 TFT 文件。")
                 }
                 Text("Wi-Fi 写入需先完成蓝牙认证。写入前请确认固件适用于这块屏。")
-            }
-        }
-    }
-
-    // MARK: - BGF 电池容量
-
-    private var bgfSection: some View {
-        Section {
-            if let info = model.bgfInfo {
-                LabeledContent("当前档位", value: "0x\(String(info.profile, radix: 16).uppercased())")
-                LabeledContent("标称", value: "\(BgfCatalog.voltage(info.profile))V · \(BgfCatalog.capacityMah(info.profile) / 1000) Ah")
-                LabeledContent("实测容量", value: "\(info.capacity) mAh")
-                LabeledContent("电量", value: "\(info.soc)%")
-            }
-
-            Button {
-                model.readBgf()
-            } label: {
-                writeLabel(model.bgfInfo == nil ? "读取 BGF 信息" : "重新读取",
-                           "读取当前档位、容量与电量", symbol: "arrow.clockwise")
-            }
-            .disabled(!model.authenticated || model.bgfBusy)
-
-            Picker("电压", selection: $model.bgfVoltageIndex) {
-                Text("72V").tag(0)
-                Text("60V").tag(1)
-                Text("48V").tag(2)
-            }
-
-            Picker("容量档", selection: $model.bgfCapacityIndex) {
-                ForEach(BgfCatalog.options(voltageIndex: model.bgfVoltageIndex)) { option in
-                    Text(option.label).tag(option.capacityIndex)
-                }
-            }
-
-            Button(role: .destructive) {
-                model.writeBgf()
-            } label: {
-                writeLabel("写入容量档",
-                           "目标 0x\(String(model.bgfTargetProfile, radix: 16).uppercased())",
-                           symbol: "battery.100.bolt")
-            }
-            .disabled(!model.authenticated || model.bgfBusy)
-
-            if model.bgfHasBackup {
-                Button {
-                    model.restoreBgfBackup()
-                } label: {
-                    writeLabel("恢复备份档位", "填回本机记录的原始值", symbol: "arrow.uturn.backward")
-                }
-                .disabled(model.bgfBusy)
-            }
-        } header: {
-            Text("电池容量标定")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("容量档写错会导致电量、续航与充电显示异常。写入后自动回读校验，原始值已在本机备份。")
-                Text("请确认电压与容量档与实际电池完全一致，刷写期间保持通电。")
             }
         }
     }

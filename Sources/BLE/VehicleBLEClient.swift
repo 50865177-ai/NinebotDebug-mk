@@ -786,14 +786,6 @@ final class VehicleBLEClient: NSObject {
 
     // MARK: - BGF 电池容量标定
 
-    struct BgfInfo: Equatable {
-        var profile: Int       // 档位字节：高半字节=容量档，低半字节=电压档
-        var soc: Int           // 电量 %
-        var capacity: Int      // 实测容量 mAh
-        var voltageConfig: Int?
-        var meterVersion: Int?
-    }
-
     /// 通用寄存器读取：读帧把“要读的长度”作为 1 字节数据，车辆应答命令为 4。
     private func readBoardRegister(board: Int, register: Int, length: Int) async throws -> Data {
         let readFrame = Self.buildBoardPlainFrame(
@@ -812,42 +804,48 @@ final class VehicleBLEClient: NSObject {
         return reply.slice(7, 7 + length)
     }
 
-    func readBgfInfo() async throws -> BgfInfo {
-        guard authenticated else { throw BLEError.message("车辆尚未完成 Encryption2 认证") }
-        let profile = try await readBoardRegister(board: Self.bgfBoardId, register: Self.bgfRegProfile, length: 1)
-        let soc = try await readBoardRegister(board: Self.bgfBoardId, register: Self.bgfRegSoc, length: 1)
-        let capacity = try await readBoardRegister(board: Self.bgfBoardId,
-                                                  register: Self.bgfRegCapacity, length: 2).u16le(0)
-        var voltageConfig: Int?
-        var meterVersion: Int?
-        do {
-            voltageConfig = try await readBoardRegister(board: Self.disBoardId,
-                                                       register: Self.disRegVoltageConfig, length: 2).u16le(0)
-        } catch { emitLog("DIS 0x92 电压配置读取失败") }
-        do {
-            meterVersion = try await readBoardRegister(board: Self.disBoardId,
-                                                      register: Self.disRegMeterVersion, length: 2).u16le(0)
-        } catch { emitLog("DIS 0x3D 计量版本读取失败") }
-        return BgfInfo(profile: profile.u8(0), soc: soc.u8(0), capacity: capacity,
-                       voltageConfig: voltageConfig, meterVersion: meterVersion)
+    // MARK: - 诊断帧（电池档位 / 保活）
+
+    /// 认证后下发一帧自定义诊断请求，返回解密后的应答帧。
+    func sendDiagnostic(
+        _ frame: Data, session: VehicleSession, timeout: TimeInterval = 4,
+        matches: @escaping (Data) -> Bool
+    ) async throws -> Data {
+        try Task.checkCancellation()
+        guard frame.count >= 7, frame.starts(with: [0x5A, 0xA5]),
+              Int(frame.u8(2)) + 7 == frame.count, frame.u8(3) == Self.protocolBtId else {
+            throw BLEError.message("诊断帧格式错误")
+        }
+        let reply = try await performRequest(
+            initial: false, timeout: timeout, predicate: matches,
+            teardownOnTimeout: false, reportTimeoutStatus: false, logTraffic: false
+        ) {
+            try self.requireDiagnosticSession(session)
+            guard !self.busy else { throw BLEError.message("请等待当前操作结束") }
+            try self.sendEncryptedRequest(frame)
+        }
+        try Task.checkCancellation()
+        try await runOnQueue { try self.requireDiagnosticSession(session) }
+        return reply
     }
 
-    /// 写入容量/电压档：与网页一致，发送后等待 2.4 秒，再回读寄存器 0 校验。
-    func writeBgfProfile(_ profile: Int) async throws -> Int {
-        guard authenticated else { throw BLEError.message("车辆尚未完成 Encryption2 认证") }
-        let target = profile & 0xFF
-        let writeFrame = Self.buildBoardPlainFrame(
-            board: Self.bgfBoardId, command: Self.cmdRegisterWrite,
-            index: Self.bgfRegProfile, data: Data([UInt8(target)]))
-        try sendEncryptedNoWait(writeFrame)
-        try await Task.sleep(nanoseconds: 2_400_000_000)
-        let readback = try await readBoardRegister(board: Self.bgfBoardId,
-                                                  register: Self.bgfRegProfile, length: 1)
-        let actual = readback.u8(0)
-        guard actual == target else {
-            throw BLEError.message("Profile 回读不一致：目标 0x\(String(target, radix: 16).uppercased())，实际 0x\(String(actual, radix: 16).uppercased())")
+    private func requireDiagnosticSession(_ session: VehicleSession) throws {
+        guard authenticated, peripheral?.identifier == session.deviceID,
+              identity?.serial == session.serial else {
+            throw BLEError.message("车辆已改变，请重新认证")
         }
-        return actual
+    }
+
+    /// 车辆电量百分比：读 DIS 寄存器 0xB5 首字节，读取失败返回 nil。
+    func readVehicleBattery(session: VehicleSession) async throws -> Int? {
+        try await runOnQueue { try self.requireDiagnosticSession(session) }
+        let value = try await readBoardRegister(
+            board: Self.disBoardId, register: FirmwareWriteBattery.register, length: 1
+        )
+        try Task.checkCancellation()
+        try await runOnQueue { try self.requireDiagnosticSession(session) }
+        guard let byte = value.first else { return nil }
+        return byte <= 100 ? Int(byte) : nil
     }
 
     // MARK: - OTA

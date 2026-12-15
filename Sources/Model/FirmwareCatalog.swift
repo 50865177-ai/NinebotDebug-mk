@@ -60,9 +60,9 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
         case .mmax110mk2:
             return "上游收录的用户提供原厂 DIS 包，仅用于序列号以 2VDA 开头的 MMAX110 Mk2。实车写入待验证。"
         case .nzmix:
-            return "MK 手选方案：v3.14 原厂恢复、v3.14 显示解速、待机呼吸、待机呼吸＋加速爆闪＋切换＋电压都能直接写入（写入前两次确认）。改包实车表现待验证。"
+            return "MK 手选方案：v3.14 原厂恢复、v3.14 显示解速、待机呼吸、待机呼吸红＋加速爆闪紫＋三击＋电压都能直接写入（写入前两次确认）。"
         case .f90m:
-            return "MK 手选方案：v2.5.11 原厂恢复、v2.5.11 显示解速、待机呼吸＋加速爆闪＋切换＋电压都能直接写入（写入前两次确认）。目标车型与实车写入待验证。"
+            return "MK 手选方案：v2.5.11 原厂恢复、v2.5.11 显示解速、三击切换（氮气款）、全速紫色爆闪＋三击切换（无氮气款）都能直接写入（写入前两次确认）。"
         default:
             return nil
         }
@@ -293,18 +293,25 @@ enum FirmwareCatalog {
         size: 102_408, label: "NZ MIX DIS v3.14 待机呼吸（含显示解速）", thirdParty: true
     )
 
-    static let nzmixLampBreathBoostVoltage = FirmwareAsset(
-        fileName: "NZMIX_DIS_v314_lamp_breath_boost_voltage.bin",
-        sha256: "f96a7fa2afd86c90f6fd21db66e80b9d27088b841ab8194b8928d477c1675b16",
-        plainSha256: "bd84da7847dfaab4e2125ec0a1f6c86ca84592f36ed6b4bd74109698ca858b11",
-        size: 103_200, label: "NZ MIX DIS v3.14 待机呼吸＋加速爆闪＋切换＋电压（含显示解速）", thirdParty: true
+    static let nzmixLampTripleVoltage = FirmwareAsset(
+        fileName: "NZMIX_DIS_v314_lamp_triple_voltage.bin",
+        sha256: "935cdf07ea9464ae9cedf6ced90b8b0421adc6787d5a74e671e0f81317bdda06",
+        plainSha256: "c78f7f65cfa3b50937124891a80392deff765c1fe2a3a489666d26d39e9d57f3",
+        size: 104_768, label: "NZ MIX DIS v3.14 待机呼吸红＋加速爆闪紫＋三击＋电压", thirdParty: true
     )
 
-    static let f90mLampBreathBoostVoltage = FirmwareAsset(
-        fileName: "F90M_DIS_v2_5_11_lamp_breath_boost_voltage.bin",
-        sha256: "e90751c758f8dcfdcec3d621816967ef9501915a3e4958369d2f5922756be35e",
-        plainSha256: "387a3d13a6d68cc77bc74e0c9825082daa5b78e4ba59b9fc9aa25c9361064abe",
-        size: 103_688, label: "F90/老款FZ DIS v2.5.11 待机呼吸＋加速爆闪＋切换＋电压（含显示解速）", thirdParty: true
+    static let f90mTripleNitro = FirmwareAsset(
+        fileName: "F90M_DIS_v2_5_11_triple_nitro.bin",
+        sha256: "7386f538bd39e9f617fe8f893e1c50d63a0c492219bbbf5121c5c0ed87b373c8",
+        plainSha256: "dbd105b9ba6b4146f2250e51cada8b742f6ab250243097e7fd8cc3eb84badbd5",
+        size: 104_736, label: "F90/老款FZ DIS v2.5.11 三击切换（氮气款）", thirdParty: true
+    )
+
+    static let f90mTripleBoost = FirmwareAsset(
+        fileName: "F90M_DIS_v2_5_11_triple_boost.bin",
+        sha256: "e3a6d8a29732e8ce8b986a33b6469fc565c159e408c177a38dce249842fe3e3c",
+        plainSha256: "7a769b2062988d111a88ca518154ba7800584eaaf30139a68ed8d4134c14258c",
+        size: 104_736, label: "F90/老款FZ DIS v2.5.11 全速紫色爆闪＋三击切换（无氮气款）", thirdParty: true
     )
 
     // MARK: F2z 110 MAX（上游 2.7.0 / 2.7.1 新增）
@@ -494,9 +501,9 @@ enum FirmwareCatalog {
     static func extraWriteAssets(for profile: FirmwareProfile) -> [FirmwareAsset] {
         switch profile {
         case .nzmix:
-            return [nzmixLampBreath, nzmixLampBreathBoostVoltage]
+            return [nzmixLampBreath, nzmixLampTripleVoltage]
         case .f90m:
-            return [f90mLampBreathBoostVoltage]
+            return [f90mTripleNitro, f90mTripleBoost]
         default:
             return []
         }
@@ -516,9 +523,9 @@ enum FirmwareCatalog {
         case .mmax2:
             assets += [mmax2TftReference, mmax2TftCardToggle]
         case .nzmix:
-            assets += [nzmixLampBreath, nzmixLampBreathBoostVoltage]
+            assets += [nzmixLampBreath, nzmixLampTripleVoltage]
         case .f90m:
-            assets.append(f90mLampBreathBoostVoltage)
+            assets += [f90mTripleNitro, f90mTripleBoost]
         default:
             break
         }
@@ -605,7 +612,7 @@ enum FirmwareCatalog {
     private static let knownDISAssets = [
         mzmix25Stock.labeled("DIS 原厂 v3.1.5（MZ MIX 25 与 MZMAX2025 共用载荷）"),
         lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14, mz3SpeedToggle,
-        nzmixLampBreath, nzmixLampBreathBoostVoltage, f90mLampBreathBoostVoltage,
+        nzmixLampBreath, nzmixLampTripleVoltage, f90mTripleNitro, f90mTripleBoost,
     ] + FirmwareProfile.allCases.flatMap { profile in
         [stock(for: profile), speed(for: profile), voltage(for: profile, stock: true),
          voltage(for: profile, stock: false), rescue(for: profile)].compactMap { $0 }

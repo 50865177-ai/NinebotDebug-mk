@@ -176,12 +176,23 @@ final class AppModel: ObservableObject {
     private var otaMsPerPacket: Double = 0
     @Published var selfTestOK: Bool?
 
-    // BGF 电池容量标定
-    @Published var bgfInfo: VehicleBLEClient.BgfInfo?
-    @Published var bgfBusy = false
-    @Published var bgfVoltageIndex = 0
-    @Published var bgfCapacityIndex = 0
-    private let bgfBackupKey = "bgfBackup"
+    // 电池容量档（上游 Build 103 方案）
+    @Published var batteryProfile = BatteryProfileState()
+    private var sessionTask: Task<Void, Never>?
+
+    /// 已认证会话：设备、SN 与本次连接三者必须同时匹配。
+    var vehicleSession: VehicleSession? {
+        guard authenticated, connected, let connectedDeviceID, let identity else { return nil }
+        return VehicleSession(deviceID: connectedDeviceID, serial: identity.serial,
+                              generation: connectionGeneration)
+    }
+
+    var isOperationIdle: Bool { !busy && !extraBusy && !throttleBusy }
+
+    /// 后台维护任务（保活）只在没有用户操作时执行。
+    var canRunMaintenance: Bool {
+        vehicleSession != nil && isOperationIdle && confirm == nil && tftHotspotRecovery == nil
+    }
 
     let client: VehicleBLEClient
     private let keyStore = PairingKeyStore()
@@ -216,8 +227,10 @@ final class AppModel: ObservableObject {
             self.handleIdentity(identity)
         }
         client.onAuthenticated = { [weak self] in
-            self?.authenticated = true
-            self?.appendLog("[AUTH] Encryption2 认证成功")
+            guard let self else { return }
+            self.authenticated = true
+            self.appendLog("[AUTH] Encryption2 认证成功")
+            self.startSessionTasks()
         }
         client.onDisconnected = { [weak self] id, reason in
             guard let self, self.connectedDeviceID == id else { return }
@@ -322,6 +335,10 @@ final class AppModel: ObservableObject {
     }
 
     private func resetConnection() {
+        sessionTask?.cancel()
+        sessionTask = nil
+        batteryProfile = BatteryProfileState()
+        confirm = nil
         connectedDeviceID = nil
         connectionGeneration = UUID()
         tftHotspotRecovery = nil
@@ -341,6 +358,36 @@ final class AppModel: ObservableObject {
         hasSavedKey = false
     }
 
+    deinit { sessionTask?.cancel() }
+
+    /// 认证后启动蓝牙保活：每 60 秒一次轻量读取，避免车端空闲断连。
+    private func startSessionTasks() {
+        sessionTask?.cancel()
+        guard let session = vehicleSession else { return }
+        sessionTask = Task { [weak self] in
+            while !Task.isCancelled && self?.vehicleSession == session {
+                do {
+                    try await Task.sleep(nanoseconds: 60_000_000_000)
+                } catch {
+                    return
+                }
+                guard !Task.isCancelled, self?.vehicleSession == session else { return }
+                await self?.keepAlive(session)
+            }
+        }
+    }
+
+    private func keepAlive(_ session: VehicleSession) async {
+        guard canRunMaintenance, session == vehicleSession else { return }
+        extraBusy = true
+        defer { extraBusy = false }
+        // 不支持该寄存器的仪表可能不回应。保活超时不应断开连接或取消用户的操作。
+        _ = try? await client.sendDiagnostic(
+            BfgProfileProtocol.readRequest, session: session, timeout: 2,
+            matches: BfgProfileProtocol.matchesRead
+        )
+    }
+
     private func handleIdentity(_ identity: VehicleIdentity) {
         self.identity = identity
         connected = true
@@ -350,7 +397,7 @@ final class AppModel: ObservableObject {
             deviceTitle = model
         }
         autoSelectProfile(for: identity.serial)
-        appendLog("[ID] SN=\(identity.serial) savedKey=\(identity.savedKey) auth=\(Hex.string(Data(identity.authParameter)))")
+        appendLog("[ID] SN=\(identity.maskedSerial) savedKey=\(identity.savedKey) 认证参数长度 \(identity.authParameter.count)")
         status = identity.savedKey ? "已读取车辆身份，可使用已保存密钥登录" : "已读取车辆身份，需要临时配对"
         // 不自动登录：车端可能已换密钥，自动发 0x5D 会占住请求槽，
         // 还会把连接拖到车端主动断开，导致来不及配对。
@@ -1441,91 +1488,6 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // MARK: - BGF 电池容量标定
-
-    /// 当前选择的目标档位字节。
-    var bgfTargetProfile: Int {
-        BgfCatalog.profile(capacityIndex: bgfCapacityIndex, voltageIndex: bgfVoltageIndex)
-    }
-
-    var bgfHasBackup: Bool {
-        let serial = identity?.serial ?? "unknown"
-        return bgfBackups()[serial] != nil
-    }
-
-    private func bgfBackups() -> [String: Int] {
-        (UserDefaults.standard.dictionary(forKey: bgfBackupKey) as? [String: Int]) ?? [:]
-    }
-
-    /// 首次读取时自动备份原始档位（每台车只记一次）。
-    private func ensureBgfBackup(serial: String, profile: Int) {
-        var backups = bgfBackups()
-        if backups[serial] == nil {
-            backups[serial] = profile
-            UserDefaults.standard.set(backups, forKey: bgfBackupKey)
-            appendLog("[BGF] 已备份原始档位 0x\(String(profile, radix: 16).uppercased())")
-        }
-    }
-
-    func readBgf() {
-        guard authenticated, !bgfBusy else { return }
-        let device = connectedDeviceID
-        let serial = identity?.serial
-        bgfBusy = true
-        Task {
-            defer { bgfBusy = false }
-            do {
-                let info = try await client.readBgfInfo()
-                guard connectedDeviceID == device, identity?.serial == serial else { return }
-                bgfInfo = info
-                ensureBgfBackup(serial: serial ?? "unknown", profile: info.profile)
-                bgfVoltageIndex = info.profile & 15
-                bgfCapacityIndex = (info.profile >> 4) & 15
-                status = "已读取 BGF：\(BgfCatalog.capacityMah(info.profile)) mAh · \(BgfCatalog.voltage(info.profile))V"
-            } catch {
-                status = error.localizedDescription
-                alert = AlertState(title: "读取 BGF 失败", message: error.localizedDescription)
-            }
-        }
-    }
-
-    func writeBgf() {
-        guard authenticated, !bgfBusy else { return }
-        let device = connectedDeviceID
-        let serial = identity?.serial
-        let target = bgfTargetProfile
-        bgfBusy = true
-        Task {
-            defer { bgfBusy = false }
-            do {
-                let actual = try await client.writeBgfProfile(target)
-                guard connectedDeviceID == device, identity?.serial == serial else { return }
-                if let info = bgfInfo {
-                    bgfInfo = VehicleBLEClient.BgfInfo(
-                        profile: actual, soc: info.soc, capacity: BgfCatalog.capacityMah(actual),
-                        voltageConfig: info.voltageConfig, meterVersion: info.meterVersion)
-                }
-                status = "容量档写入成功，回读一致"
-                appendLog("[BGF] 写入档位 0x\(String(actual, radix: 16).uppercased())")
-            } catch {
-                status = error.localizedDescription
-                alert = AlertState(title: "容量档写入失败", message: error.localizedDescription)
-            }
-        }
-    }
-
-    /// 恢复本机备份的原始档位（填回选择器，确认后再写入）。
-    func restoreBgfBackup() {
-        let serial = identity?.serial ?? "unknown"
-        guard let original = bgfBackups()[serial] else {
-            alert = AlertState(title: "没有备份", message: "本机没有找到这台车的原始档位备份。")
-            return
-        }
-        bgfVoltageIndex = original & 15
-        bgfCapacityIndex = (original >> 4) & 15
-        status = "已填回备份档位，确认后点写入"
-    }
-
     // MARK: - 日志
 
     private static let logLineLimit = 400
@@ -1538,7 +1500,7 @@ final class AppModel: ObservableObject {
     private var logFlushTask: Task<Void, Never>?
 
     func appendLog(_ text: String) {
-        pendingLogs.append("[\(Self.logTimeFormatter.string(from: Date()))] \(text)")
+        pendingLogs.append("[\(Self.logTimeFormatter.string(from: Date()))] \(DiagnosticLogPrivacy.redact(text))")
         flushLogs()
     }
 
@@ -1549,7 +1511,7 @@ final class AppModel: ObservableObject {
         }
         // Raw frames can arrive in bursts. Batch those publications while keeping
         // connection, authentication and operation results visible immediately.
-        pendingLogs.append("[\(Self.logTimeFormatter.string(from: Date()))] \(text)")
+        pendingLogs.append("[\(Self.logTimeFormatter.string(from: Date()))] \(DiagnosticLogPrivacy.redact(text))")
         if pendingLogs.count >= Self.logLineLimit {
             flushLogs()
             return

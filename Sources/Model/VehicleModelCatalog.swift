@@ -8,6 +8,7 @@ enum VehicleModelCatalog {
         ("2PDA", "MzMAX 2025"),
         ("0WDA", "MzMIX 2024"),
         ("0PDB", "Nz MIX"),
+        ("N9DF", "F90/老款FZ"),
         ("2PDD", "Mz110"),
         ("2VDA", "MMAX110 Mk2"),
         ("2PDA", "MMAX2 110P"),
@@ -67,6 +68,7 @@ enum VehicleModelCatalog {
         switch normalize(serial).prefix(4) {
         case "0WDA": return [.mzmix2024, .untested]
         case "0PDB": return [.nzmix]
+        case "N9DF": return [.f90m]
         case "4LDA", "4LDB": return [.mz3_30]
         case "36DB": return [.fz3_110]
         case "36DC": return [.fz330]
