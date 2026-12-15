@@ -7,7 +7,7 @@ jobs:
   # arm64 托管机（macos-26/15）常因容量不足排不上队，统一用 macos-15-intel。
   unit-test:
     name: Unit tests (iOS Simulator)
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
 
   build:
     # 与测试并行：测试排队或失败时也能先拿到 IPA。
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
