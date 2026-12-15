@@ -13,7 +13,7 @@ final class BatteryProfileTests: XCTestCase {
     }
 
     func testProfileDecoding() throws {
-        let stock = try XCTUnwrap(BfgProfile(raw: 0x33))
+        let stock = try XCTUnwrap(BfgProfile(raw: 0x30))
         XCTAssertEqual(stock.voltage, 72)
         XCTAssertEqual(stock.capacityMAh, 36_000)
         XCTAssertEqual(BfgProfile(raw: 0x52)?.capacityMAh, 24_500)
@@ -23,7 +23,7 @@ final class BatteryProfileTests: XCTestCase {
     func testSelectingKeepsVoltageWhenCapacityChanges() throws {
         let vehicle = session()
         var state = BatteryProfileState()
-        state.record(try XCTUnwrap(BfgProfile(raw: 0x33)), for: vehicle)
+        state.record(try XCTUnwrap(BfgProfile(raw: 0x30)), for: vehicle)
         state.select(capacityMAh: 45_000)
         XCTAssertEqual(state.selected?.voltage, 72)
         XCTAssertEqual(state.selected?.capacityMAh, 45_000)
@@ -33,14 +33,14 @@ final class BatteryProfileTests: XCTestCase {
     func testWriteRequiresMatchingReadAndKeepsFirstBackup() throws {
         let vehicle = session()
         var state = BatteryProfileState()
-        let original = try XCTUnwrap(BfgProfile(raw: 0x33))
+        let original = try XCTUnwrap(BfgProfile(raw: 0x30))
         state.record(original, for: vehicle)
         state.select(capacityMAh: 45_000)
+        let target = try XCTUnwrap(state.target(for: vehicle, restore: false))
         try state.prepareWrite(actual: original, session: vehicle, connection: vehicle.generation)
         XCTAssertEqual(state.backup, original)
         XCTAssertNil(state.current, "写入前需要清空读数，避免用旧值重复写入")
 
-        let target = try XCTUnwrap(state.target(for: vehicle, restore: false))
         try state.verify(target, target: target, session: vehicle, connection: vehicle.generation)
         XCTAssertEqual(state.current, target)
     }
@@ -48,7 +48,7 @@ final class BatteryProfileTests: XCTestCase {
     func testReadbackMismatchIsRejected() throws {
         let vehicle = session()
         var state = BatteryProfileState()
-        let original = try XCTUnwrap(BfgProfile(raw: 0x33))
+        let original = try XCTUnwrap(BfgProfile(raw: 0x30))
         let target = try XCTUnwrap(BfgProfile(raw: 0x50))
         state.record(original, for: vehicle)
         state.select(capacityMAh: target.capacityMAh)
@@ -60,7 +60,7 @@ final class BatteryProfileTests: XCTestCase {
     func testChangedVehicleCannotWrite() throws {
         let vehicle = session()
         var state = BatteryProfileState()
-        let original = try XCTUnwrap(BfgProfile(raw: 0x33))
+        let original = try XCTUnwrap(BfgProfile(raw: 0x30))
         state.record(original, for: vehicle)
         state.select(capacityMAh: 45_000)
         XCTAssertThrowsError(

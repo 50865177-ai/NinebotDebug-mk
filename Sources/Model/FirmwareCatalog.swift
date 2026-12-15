@@ -267,7 +267,7 @@ enum FirmwareCatalog {
         fileName: "NZMIX_DIS_v314_displayv4.bin",
         sha256: "d074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67",
         plainSha256: "9fcc92dbf17f647a59ad0ef94f72695950831e8bee81d01b11025caf1effc063",
-        size: 102_408, label: "NZ MIX DIS v3.14 显示解速（未实车验证）", thirdParty: true
+        size: 102_408, label: "NZ MIX DIS v3.14 显示解速", thirdParty: true
     )
 
     static let f90mStock = FirmwareAsset(
@@ -281,7 +281,7 @@ enum FirmwareCatalog {
         fileName: "F90M_DIS_v2_5_11_speed.bin",
         sha256: "a55c25797249abb41282b1095c1d096d46562d8d8e8e663c3e4d99c56ea9a12c",
         plainSha256: "984ff4793011bc3033bc46e4097adf4b61338697dd3dbf376ac476c1743e683c",
-        size: 103_688, label: "F90/老款FZ DIS v2.5.11 显示解速（未实车验证）", thirdParty: true
+        size: 103_688, label: "F90/老款FZ DIS v2.5.11 显示解速", thirdParty: true
     )
 
     // MARK: MK 追加的第三方灯效改包（全部可写入，写入前二次确认）
