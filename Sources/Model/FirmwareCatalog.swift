@@ -532,27 +532,6 @@ enum FirmwareCatalog {
         return assets
     }
 
-    // MARK: - MK：清单每一行都能直接写入（与上游「写入」按钮同一条通道）
-
-    /// TFT 板固件：写入通道/板型都不同，仍放在 TFT 区块里写。
-    static func isTFTAsset(_ asset: FirmwareAsset) -> Bool {
-        [tftStock, mz3StockTft, f2zTft, mz3TftEgg, mzMixPowerPanel, mmax2TftReference, mmax2TftCardToggle]
-            .contains { $0.fileName == asset.fileName }
-    }
-
-    /// 是否能在 DIS 清单里直接写入：非 TFT、非救砖、且已通过封装校验（有明文）。
-    static func canWriteFromList(_ asset: FirmwareAsset) -> Bool {
-        if isTFTAsset(asset) { return false }
-        if asset.fileName == f2zRescue.fileName { return false }
-        return asset.plainSha256 != nil
-    }
-
-    /// 灯效固件只对 MzMIX 2024（0WDA）开放，保持上游的安全边界。
-    static func isLightingAsset(_ asset: FirmwareAsset) -> Bool {
-        [lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14]
-            .contains { $0.fileName == asset.fileName }
-    }
-
     // MARK: - 读取与校验
 
     static func validate(_ asset: FirmwareAsset) throws {

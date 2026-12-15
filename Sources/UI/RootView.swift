@@ -41,6 +41,10 @@ struct RootView: View {
                         .disabled(!model.canUseMz3Display)
                 }
                 lightSection
+                if model.profile == .mzmix2024 {
+                    throttleLightSection
+                    extraSection
+                }
                 if model.busy || !model.stage.isEmpty {
                     progressSection
                 }
@@ -331,29 +335,6 @@ struct RootView: View {
         FirmwareCatalog.assets(for: model.profile)
     }
 
-    @ViewBuilder
-    private func firmwareRow(_ asset: FirmwareAsset, writable: Bool) -> some View {
-        let check = checkPresentation(asset)
-        let label = asset.fileName == FirmwareCatalog.mz3StockTft.fileName
-            ? FirmwareCatalog.tftLabel(for: model.profile) ?? asset.label
-            : asset.label
-        HStack(spacing: 10) {
-            Image(systemName: check.icon)
-                .foregroundStyle(check.color)
-            Text(label).font(.subheadline)
-            Spacer()
-            Text(asset.bundledAsOriginal && check.label == "已校验" ? "哈希已校验" : check.label)
-                .font(.caption)
-                .foregroundStyle(check.color)
-            if writable {
-                Image(systemName: "arrow.down.doc.fill")
-                    .font(.caption)
-                    .foregroundStyle(Color.accentColor)
-            }
-        }
-        .contentShape(Rectangle())
-    }
-
     private func checkPresentation(_ asset: FirmwareAsset) -> (icon: String, label: String, color: Color) {
         switch model.checks[asset.fileName] {
         case nil: return ("clock", "待校验", .secondary)
@@ -400,15 +381,18 @@ struct RootView: View {
             .disabled(model.busy || model.extraBusy || model.throttleBusy)
 
             ForEach(firmwareRows, id: \.fileName) { asset in
-                if canWriteBuiltIn && FirmwareCatalog.canWriteFromList(asset) {
-                    Button {
-                        model.requestWriteAsset(asset)
-                    } label: {
-                        firmwareRow(asset, writable: true)
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    firmwareRow(asset, writable: false)
+                let check = checkPresentation(asset)
+                let label = asset.fileName == FirmwareCatalog.mz3StockTft.fileName
+                    ? FirmwareCatalog.tftLabel(for: model.profile) ?? asset.label
+                    : asset.label
+                HStack(spacing: 10) {
+                    Image(systemName: check.icon)
+                        .foregroundStyle(check.color)
+                    Text(label).font(.subheadline)
+                    Spacer()
+                    Text(asset.bundledAsOriginal && check.label == "已校验" ? "哈希已校验" : check.label)
+                        .font(.caption)
+                        .foregroundStyle(check.color)
                 }
             }
             Button {
@@ -427,6 +411,64 @@ struct RootView: View {
             }
 
             if model.authenticated {
+                if let stock = FirmwareCatalog.stock(for: model.profile), !stock.bundledAsOriginal {
+                    Button {
+                        model.requestWrite(.disStock)
+                    } label: {
+                        writeLabel("恢复原厂固件", stock.fileName, symbol: "arrow.down.doc")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
+
+                if let speed = FirmwareCatalog.speed(for: model.profile) {
+                    Button {
+                        model.requestWrite(.disSpeed)
+                    } label: {
+                        writeLabel(model.profile.disWriteTitle,
+                                   speed.thirdParty ? "第三方上传固件" : "只改显示限速",
+                                   symbol: "speedometer")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
+
+                ForEach(FirmwareCatalog.extraWriteAssets(for: model.profile), id: \.fileName) { asset in
+                    Button {
+                        model.requestWriteBundled(asset)
+                    } label: {
+                        writeLabel("写入 \(asset.label)", asset.fileName, symbol: "bolt.circle")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
+
+                if model.profile == .mzmix2024 {
+                    Button {
+                        model.requestWrite(.lightingFirmwareV14)
+                    } label: {
+                        writeLabel("写入灯效固件 v14", "DIS v601 · 新增灯效设置", symbol: "lightbulb.led")
+                    }
+                    .disabled(!canWriteBuiltIn)
+
+                    Button {
+                        model.requestWrite(.lightingFirmwareV13)
+                    } label: {
+                        writeLabel("写入灯效固件 v13", "DIS v601 · 单色功率触发颜色修复", symbol: "lightbulb.led")
+                    }
+                    .disabled(!canWriteBuiltIn)
+
+                    Button {
+                        model.requestWrite(.lightingFirmwareV12)
+                    } label: {
+                        writeLabel("写入灯效固件 v12", "DIS v601 · 旧版灯效", symbol: "lightbulb.led")
+                    }
+                    .disabled(!canWriteBuiltIn)
+
+                    Button {
+                        model.requestWrite(.lightingFirmware)
+                    } label: {
+                        writeLabel("写入灯效固件 v7", "DIS v601 专用，刷完才有灯光设置", symbol: "lightbulb.led")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
 
                 if model.profile.hasRescue {
                     Button {
@@ -437,6 +479,25 @@ struct RootView: View {
                     .disabled(!canWriteBuiltIn)
                 }
 
+                if model.profile.hasVoltageOptions {
+                    Button {
+                        model.requestWrite(.disVoltageStock)
+                    } label: {
+                        writeLabel("原厂 + 时间电压",
+                                   FirmwareCatalog.voltage(for: model.profile, stock: true)?.fileName,
+                                   symbol: "clock")
+                    }
+                    .disabled(!canWriteBuiltIn)
+
+                    Button {
+                        model.requestWrite(.disVoltageUnlock)
+                    } label: {
+                        writeLabel("显示解锁 + 时间电压",
+                                   FirmwareCatalog.voltage(for: model.profile, stock: false)?.fileName,
+                                   symbol: "clock.badge.checkmark")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
 
                 if model.customDIS != nil {
                     Button(role: .destructive) {

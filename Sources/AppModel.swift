@@ -621,8 +621,8 @@ final class AppModel: ObservableObject {
         )
     }
 
-    /// MK：写入清单里的任意内置固件包（原厂恢复 / 显示解速 / 第三方改包），带两次确认。
-    func requestWriteAsset(_ asset: FirmwareAsset) {
+    /// MK：写入清单里的任意内置固件包（第三方灯效改包、原厂恢复包），带两次确认。
+    func requestWriteBundled(_ asset: FirmwareAsset) {
         guard selfTestOK == true else {
             alert = AlertState(
                 title: "请先运行协议自检",
@@ -636,20 +636,7 @@ final class AppModel: ObservableObject {
         }
         guard !busy, !extraBusy, !throttleBusy else { return }
         guard canWriteBuiltInFirmware else {
-            let allowed = selectableProfiles.map(\.rawValue).joined(separator: " / ")
-            alert = AlertState(title: "车型不匹配，已阻止写入",
-                               message: "当前车辆只允许写入：\(allowed.isEmpty ? "无内置方案" : allowed)。")
-            return
-        }
-        guard FirmwareCatalog.canWriteFromList(asset) else {
-            alert = AlertState(title: "这份固件不支持直接写入",
-                               message: "它属于 TFT 板固件或救砖包，请到对应的 TFT 区块写入。")
-            return
-        }
-        if FirmwareCatalog.isLightingAsset(asset),
-           !(profile == .mzmix2024 && connectedModelCode == "0WDA") {
-            alert = AlertState(title: "灯效固件不适用于当前车辆",
-                               message: "灯效固件只对以 0WDA 开头的 MzMIX 2024 开放写入。")
+            alert = AlertState(title: "车辆型号不匹配", message: "请连接并认证与该内置固件匹配的车辆。")
             return
         }
         do {
@@ -664,7 +651,7 @@ final class AppModel: ObservableObject {
         let target = VehicleModelCatalog.displayName(selection.serial) ?? "前缀 \(connectedModelCode ?? "未知") 的车辆"
         confirm = ConfirmState(
             title: "确认写入：\(asset.label)",
-            message: "\(asset.fileName)\nsize \(asset.size)\n\n将写入 DIS 板（0x01）。\(asset.thirdParty ? "\n⚠️ 第三方固件包，写入前请确认来源。" : "")",
+            message: "\(asset.fileName)\nsize \(asset.size)\n\n⚠️ 第三方改包，写入后灯效或限速表现可能与本车不一致。\n将写入 DIS 板（0x01）。",
             confirmLabel: "继续",
             destructive: true,
             onConfirm: { [weak self] in
