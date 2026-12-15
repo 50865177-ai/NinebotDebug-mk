@@ -22,6 +22,8 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
     var hasVoltageOptions: Bool { isMzMix }
     var hasTFT: Bool { FirmwareCatalog.tft(for: self) != nil }
     var hasRescue: Bool { self == .f2z110 }
+    /// MK 定制：NZ MIX / F90 属于手选方案，没有序列号映射，认证后仍需可选可写。
+    var isMKManual: Bool { self == .nzmix || self == .f90m }
 
     var subtitle: String {
         switch self {
@@ -37,16 +39,16 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
         case .mzmix25: return "MZ MIX 25 v3.1.5"
         case .f2z110: return "F2z 110 v865"
         case .f2z110max: return "F2z 110 Max v2401"
-        case .nzmix: return "NZMIX DIS V1.3.14"
-        case .f90m: return "F90M DIS v2.5.11"
+        case .nzmix: return "NZ MIX DIS v314"
+        case .f90m: return "F90/老款FZ DIS v2.5.11"
         }
     }
 
     var disWriteTitle: String {
         switch self {
         case .mzmax2025: return "写入 DIS 候选显示固件"
-        case .nzmix: return "写入 DIS 显示固件 V1.3.14"
-        case .f90m: return "写入 DIS 速度固件 v2.5.11"
+        case .nzmix: return "写入 DIS 显示解速固件 v314"
+        case .f90m: return "写入 DIS 显示解速固件 v2.5.11"
         default: return "写入显示解锁"
         }
     }
@@ -58,9 +60,9 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
         case .mmax110mk2:
             return "上游收录的用户提供原厂 DIS 包，仅用于序列号以 2VDA 开头的 MMAX110 Mk2。实车写入待验证。"
         case .nzmix:
-            return "V1.3.14 原厂包、Zeus 显示固件及无糖红茶提供的灯效包均可浏览和校验。内置写入需先核对该车型的序列号前缀，实车写入待验证。"
+            return "MK 手选方案：v3.14 原厂恢复、v3.14 显示解速、待机呼吸、待机呼吸＋加速爆闪＋切换＋电压、待机粉色呼吸＋加速爆闪都能直接写入（写入前两次确认）。改包实车表现待验证。"
         case .f90m:
-            return "V2.5.11 原厂包和第三方速度固件可浏览和校验。内置写入需先核对该车型的序列号前缀，实车写入待验证。"
+            return "MK 手选方案：v2.5.11 原厂恢复、v2.5.11 显示解速、待机呼吸＋加速爆闪＋切换＋电压都能直接写入（写入前两次确认）。目标车型与实车写入待验证。"
         default:
             return nil
         }
@@ -258,35 +260,58 @@ enum FirmwareCatalog {
         fileName: "NZMIX_DIS_v314_stock.bin",
         sha256: "3ac421aebd2fadc6026a8daa559b51108f7b76c91d9940c55c7da5866c98d380",
         plainSha256: "ee60df47c1985ae3d30fab42881c43b378d1c4472060e0b5db9b44b0ff2f3b44",
-        size: 102_408, label: "NZMIX DIS V1.3.14 原厂（用户提供）", thirdParty: true
+        size: 102_408, label: "NZ MIX 原厂 DIS v3.14（用户提供，可写入）", thirdParty: true
     )
 
     static let nzmixDisplay = FirmwareAsset(
         fileName: "NZMIX_DIS_v314_displayv4.bin",
         sha256: "d074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67",
         plainSha256: "9fcc92dbf17f647a59ad0ef94f72695950831e8bee81d01b11025caf1effc063",
-        size: 102_408, label: "NZMIX DIS V1.3.14 displayv4（Zeus 提供，未实车验证）", thirdParty: true
+        size: 102_408, label: "NZ MIX DIS v3.14 显示解速（未实车验证）", thirdParty: true
     )
 
     static let nzmixStandbyPink = FirmwareAsset(
         fileName: "NZMIX_DIS_StandbyPinkBreathingBoost.bin",
         sha256: "7287da3945068174fffd3726e9ca8cf05af7c2dac1401d26117a123197cb0206",
         plainSha256: "a7c25002e0d11a50dd13ae996eac63e354a6c71dd0be8eea9857dc48bdc9c752",
-        size: 102_408, label: "NZMIX 待机粉色呼吸加速爆闪（无糖红茶提供）", thirdParty: true
+        size: 102_408, label: "NZ MIX 待机粉色呼吸＋加速爆闪（含显示解速）", thirdParty: true
     )
 
     static let f90mStock = FirmwareAsset(
         fileName: "F90M_DIS_v2_5_11_stock.bin",
         sha256: "f81b55eac73154d1d172dd04fd499adad5d2af99d95bb5639476117db5721e17",
         plainSha256: "197f56f701a15fd242031e18b0c829b640e6e97f484a795bcb25d4d8fe6cf667",
-        size: 103_688, label: "F90M / 老款 FZMix DIS V2.5.11 原厂（用户提供）", thirdParty: true
+        size: 103_688, label: "F90/老款FZ 原厂 DIS v2.5.11（用户提供，可写入）", thirdParty: true
     )
 
     static let f90mSpeed = FirmwareAsset(
         fileName: "F90M_DIS_v2_5_11_speed.bin",
         sha256: "a55c25797249abb41282b1095c1d096d46562d8d8e8e663c3e4d99c56ea9a12c",
         plainSha256: "984ff4793011bc3033bc46e4097adf4b61338697dd3dbf376ac476c1743e683c",
-        size: 103_688, label: "F90M / 老款 FZMix DIS v2.5.11（第三方上传，未实车验证）", thirdParty: true
+        size: 103_688, label: "F90/老款FZ DIS v2.5.11 显示解速（未实车验证）", thirdParty: true
+    )
+
+    // MARK: MK 追加的第三方灯效改包（全部可写入，写入前二次确认）
+
+    static let nzmixLampBreath = FirmwareAsset(
+        fileName: "NZMIX_DIS_v314_lamp_breath.bin",
+        sha256: "788afc632ff6c5950b35d66223f465f90c342db01519f3ef1198fe4ca8d74121",
+        plainSha256: "9b20efb9f47cba2d745046c61b384effa26d43ab813727bd1e3218d738854c4b",
+        size: 102_408, label: "NZ MIX DIS v3.14 待机呼吸（含显示解速）", thirdParty: true
+    )
+
+    static let nzmixLampBreathBoostVoltage = FirmwareAsset(
+        fileName: "NZMIX_DIS_v314_lamp_breath_boost_voltage.bin",
+        sha256: "f96a7fa2afd86c90f6fd21db66e80b9d27088b841ab8194b8928d477c1675b16",
+        plainSha256: "bd84da7847dfaab4e2125ec0a1f6c86ca84592f36ed6b4bd74109698ca858b11",
+        size: 103_200, label: "NZ MIX DIS v3.14 待机呼吸＋加速爆闪＋切换＋电压（含显示解速）", thirdParty: true
+    )
+
+    static let f90mLampBreathBoostVoltage = FirmwareAsset(
+        fileName: "F90M_DIS_v2_5_11_lamp_breath_boost_voltage.bin",
+        sha256: "e90751c758f8dcfdcec3d621816967ef9501915a3e4958369d2f5922756be35e",
+        plainSha256: "387a3d13a6d68cc77bc74e0c9825082daa5b78e4ba59b9fc9aa25c9361064abe",
+        size: 103_688, label: "F90/老款FZ DIS v2.5.11 待机呼吸＋加速爆闪＋切换＋电压（含显示解速）", thirdParty: true
     )
 
     // MARK: F2z 110 MAX（上游 2.7.0 / 2.7.1 新增）
@@ -472,6 +497,18 @@ enum FirmwareCatalog {
         profile == .f2z110 ? f2zRescue : nil
     }
 
+    /// MK：清单内除「原厂恢复 / 显示解速」之外的第三方改包，全部开放写入（写入前二次确认）。
+    static func extraWriteAssets(for profile: FirmwareProfile) -> [FirmwareAsset] {
+        switch profile {
+        case .nzmix:
+            return [nzmixLampBreath, nzmixLampBreathBoostVoltage, nzmixStandbyPink]
+        case .f90m:
+            return [f90mLampBreathBoostVoltage]
+        default:
+            return []
+        }
+    }
+
     static func assets(for profile: FirmwareProfile) -> [FirmwareAsset] {
         var assets = [
             stock(for: profile), speed(for: profile),
@@ -486,7 +523,9 @@ enum FirmwareCatalog {
         case .mmax2:
             assets += [mmax2TftReference, mmax2TftCardToggle]
         case .nzmix:
-            assets.append(nzmixStandbyPink)
+            assets += [nzmixStandbyPink, nzmixLampBreath, nzmixLampBreathBoostVoltage]
+        case .f90m:
+            assets.append(f90mLampBreathBoostVoltage)
         default:
             break
         }
@@ -572,7 +611,8 @@ enum FirmwareCatalog {
 
     private static let knownDISAssets = [
         mzmix25Stock.labeled("DIS 原厂 v3.1.5（MZ MIX 25 与 MZMAX2025 共用载荷）"),
-        lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14, mz3SpeedToggle, nzmixStandbyPink,
+        lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14, mz3SpeedToggle,
+        nzmixStandbyPink, nzmixLampBreath, nzmixLampBreathBoostVoltage, f90mLampBreathBoostVoltage,
     ] + FirmwareProfile.allCases.flatMap { profile in
         [stock(for: profile), speed(for: profile), voltage(for: profile, stock: true),
          voltage(for: profile, stock: false), rescue(for: profile)].compactMap { $0 }

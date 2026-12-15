@@ -35,6 +35,7 @@ struct RootView: View {
                 authSection
                 writeSection
                 tftSection
+                bgfSection
                 if model.profile == .mz3_30 {
                     mz3Section
                         .disabled(!model.canUseMz3Display)
@@ -50,7 +51,7 @@ struct RootView: View {
                 logSection
                 aboutSection
             }
-            .navigationTitle("No.9调试")
+            .navigationTitle("MK电驱")
             .alert(item: $model.alert) { state in
                 if let action = state.action {
                     return Alert(title: Text(state.title), message: Text(state.message),
@@ -99,17 +100,8 @@ struct RootView: View {
             )
         }
         .task(id: scenePhase) {
-            guard scenePhase == .active, let installedVersion, Date() >= nextUpdateCheck else { return }
-            do {
-                let update = try await ReleaseUpdate.check(newerThan: installedVersion)
-                try Task.checkCancellation()
-                availableUpdate = update
-                nextUpdateCheck = Date().addingTimeInterval(60 * 60)
-            } catch {
-                if !Task.isCancelled {
-                    nextUpdateCheck = Date().addingTimeInterval(5 * 60)
-                }
-            }
+            // MK 定制版：屏蔽官方更新检查，不再请求 GitHub Releases，也不显示更新横幅。
+            return
         }
     }
 
@@ -439,6 +431,15 @@ struct RootView: View {
                     .disabled(!canWriteBuiltIn)
                 }
 
+                ForEach(FirmwareCatalog.extraWriteAssets(for: model.profile), id: \.fileName) { asset in
+                    Button {
+                        model.requestWriteBundled(asset)
+                    } label: {
+                        writeLabel("写入 \(asset.label)", asset.fileName, symbol: "bolt.circle")
+                    }
+                    .disabled(!canWriteBuiltIn)
+                }
+
                 if model.profile == .mzmix2024 {
                     Button {
                         model.requestWrite(.lightingFirmwareV14)
@@ -540,8 +541,8 @@ struct RootView: View {
             if model.authenticated {
                 if !model.canWriteBuiltInFirmware {
                     Text(model.matchingFirmwareProfiles.isEmpty
-                         ? "当前车辆没有已匹配的内置固件。仍可导入自定义文件。"
-                         : "当前方案与已认证车辆不匹配。请选择匹配方案。")
+                         ? "已按车辆锁定：当前车辆未收录序列号映射，只允许 MK 手选方案（NZ MIX / F90），其余车型已锁定不可选。"
+                         : "已按车辆锁定：只能写入与已认证车辆匹配的固件方案，请先切到匹配方案。")
                 } else {
                     Text(model.selfTestOK == true
                          ? "写入前请确认两次，过程中保持 App 在前台。"
@@ -698,6 +699,64 @@ struct RootView: View {
         }
     }
 
+    // MARK: - BGF 电池容量
+
+    private var bgfSection: some View {
+        Section {
+            if let info = model.bgfInfo {
+                LabeledContent("当前档位", value: "0x\(String(info.profile, radix: 16).uppercased())")
+                LabeledContent("标称", value: "\(BgfCatalog.voltage(info.profile))V · \(BgfCatalog.capacityMah(info.profile) / 1000) Ah")
+                LabeledContent("实测容量", value: "\(info.capacity) mAh")
+                LabeledContent("电量", value: "\(info.soc)%")
+            }
+
+            Button {
+                model.readBgf()
+            } label: {
+                writeLabel(model.bgfInfo == nil ? "读取 BGF 信息" : "重新读取",
+                           "读取当前档位、容量与电量", symbol: "arrow.clockwise")
+            }
+            .disabled(!model.authenticated || model.bgfBusy)
+
+            Picker("电压", selection: $model.bgfVoltageIndex) {
+                Text("72V").tag(0)
+                Text("60V").tag(1)
+                Text("48V").tag(2)
+            }
+
+            Picker("容量档", selection: $model.bgfCapacityIndex) {
+                ForEach(BgfCatalog.options(voltageIndex: model.bgfVoltageIndex)) { option in
+                    Text(option.label).tag(option.capacityIndex)
+                }
+            }
+
+            Button(role: .destructive) {
+                model.writeBgf()
+            } label: {
+                writeLabel("写入容量档",
+                           "目标 0x\(String(model.bgfTargetProfile, radix: 16).uppercased())",
+                           symbol: "battery.100.bolt")
+            }
+            .disabled(!model.authenticated || model.bgfBusy)
+
+            if model.bgfHasBackup {
+                Button {
+                    model.restoreBgfBackup()
+                } label: {
+                    writeLabel("恢复备份档位", "填回本机记录的原始值", symbol: "arrow.uturn.backward")
+                }
+                .disabled(model.bgfBusy)
+            }
+        } header: {
+            Text("电池容量标定")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("容量档写错会导致电量、续航与充电显示异常。写入后自动回读校验，原始值已在本机备份。")
+                Text("请确认电压与容量档与实际电池完全一致，刷写期间保持通电。")
+            }
+        }
+    }
+
     // MARK: - 灯条
 
     private var lightSection: some View {
@@ -734,9 +793,12 @@ struct RootView: View {
         } header: {
             Text("灯条")
         } footer: {
-            Text(model.authenticated
-                 ? "命令即时生效；换颜色不变说明车机固件不接受自定义灯色。"
-                 : "连接并认证后才能发送。")
+            VStack(alignment: .leading, spacing: 4) {
+                Text(model.authenticated
+                     ? "命令即时生效；换颜色不变说明车机固件不接受自定义灯色。"
+                     : "连接并认证后才能发送。")
+                Text("彩色不亮、白色能亮：把「第 4 字节固定 255」关掉再试。都不亮：先在仪表菜单把灯效切到自定义/蓝牙模式。")
+            }
         }
     }
 

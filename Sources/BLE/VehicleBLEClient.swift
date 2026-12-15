@@ -65,6 +65,16 @@ final class VehicleBLEClient: NSObject {
     private static let cmdIapCrc = 9
     private static let cmdIapReset = 10
     private static let cmdWriteNoResponse = 3
+    // BGF 电池计量模块（寄存器读=1 / 写=2，车辆应答命令=4）
+    private static let bgfBoardId = 0x10
+    private static let cmdRegisterRead = 1
+    private static let cmdRegisterWrite = 2
+    private static let cmdRegisterAck = 4
+    private static let bgfRegProfile = 0
+    private static let bgfRegSoc = 2
+    private static let bgfRegCapacity = 28
+    private static let disRegVoltageConfig = 146
+    private static let disRegMeterVersion = 61
     private static let disHandleRgb1Index = 142
     private static let disHandleRgb2Index = 157
     private static let disIapLength = 128
@@ -772,6 +782,72 @@ final class VehicleBLEClient: NSObject {
         }
         try sendEncryptedRequest(Self.buildBoardPlainFrame(board: Self.disBoardId, command: command,
                                                           index: Mz3SpeedDisplay.register, data: data))
+    }
+
+    // MARK: - BGF 电池容量标定
+
+    struct BgfInfo: Equatable {
+        var profile: Int       // 档位字节：高半字节=容量档，低半字节=电压档
+        var soc: Int           // 电量 %
+        var capacity: Int      // 实测容量 mAh
+        var voltageConfig: Int?
+        var meterVersion: Int?
+    }
+
+    /// 通用寄存器读取：读帧把“要读的长度”作为 1 字节数据，车辆应答命令为 4。
+    private func readBoardRegister(board: Int, register: Int, length: Int) async throws -> Data {
+        let readFrame = Self.buildBoardPlainFrame(
+            board: board, command: Self.cmdRegisterRead,
+            index: register, data: Data([UInt8(length & 0xFF)]))
+        let reply = try await performRequest(initial: false, timeout: 4,
+                                             predicate: { frame in
+                                                frame.count >= 7 + length
+                                                    && frame.u8(3) == board
+                                                    && frame.u8(4) == Self.protocolBtId
+                                                    && frame.u8(5) == Self.cmdRegisterAck
+                                                    && frame.u8(6) == (register & 0xFF)
+                                             }, teardownOnTimeout: false) {
+            try self.sendEncryptedRequest(readFrame)
+        }
+        return reply.slice(7, 7 + length)
+    }
+
+    func readBgfInfo() async throws -> BgfInfo {
+        guard authenticated else { throw BLEError.message("车辆尚未完成 Encryption2 认证") }
+        let profile = try await readBoardRegister(board: Self.bgfBoardId, register: Self.bgfRegProfile, length: 1)
+        let soc = try await readBoardRegister(board: Self.bgfBoardId, register: Self.bgfRegSoc, length: 1)
+        let capacity = try await readBoardRegister(board: Self.bgfBoardId,
+                                                  register: Self.bgfRegCapacity, length: 2).u16le(0)
+        var voltageConfig: Int?
+        var meterVersion: Int?
+        do {
+            voltageConfig = try await readBoardRegister(board: Self.disBoardId,
+                                                       register: Self.disRegVoltageConfig, length: 2).u16le(0)
+        } catch { emitLog("DIS 0x92 电压配置读取失败") }
+        do {
+            meterVersion = try await readBoardRegister(board: Self.disBoardId,
+                                                      register: Self.disRegMeterVersion, length: 2).u16le(0)
+        } catch { emitLog("DIS 0x3D 计量版本读取失败") }
+        return BgfInfo(profile: profile.u8(0), soc: soc.u8(0), capacity: capacity,
+                       voltageConfig: voltageConfig, meterVersion: meterVersion)
+    }
+
+    /// 写入容量/电压档：与网页一致，发送后等待 2.4 秒，再回读寄存器 0 校验。
+    func writeBgfProfile(_ profile: Int) async throws -> Int {
+        guard authenticated else { throw BLEError.message("车辆尚未完成 Encryption2 认证") }
+        let target = profile & 0xFF
+        let writeFrame = Self.buildBoardPlainFrame(
+            board: Self.bgfBoardId, command: Self.cmdRegisterWrite,
+            index: Self.bgfRegProfile, data: Data([UInt8(target)]))
+        try sendEncryptedNoWait(writeFrame)
+        try await Task.sleep(nanoseconds: 2_400_000_000)
+        let readback = try await readBoardRegister(board: Self.bgfBoardId,
+                                                  register: Self.bgfRegProfile, length: 1)
+        let actual = readback.u8(0)
+        guard actual == target else {
+            throw BLEError.message("Profile 回读不一致：目标 0x\(String(target, radix: 16).uppercased())，实际 0x\(String(actual, radix: 16).uppercased())")
+        }
+        return actual
     }
 
     // MARK: - OTA

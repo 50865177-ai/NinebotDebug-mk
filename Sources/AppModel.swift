@@ -102,7 +102,9 @@ final class AppModel: ObservableObject {
     @Published var deviceTitle = "未连接"
     @Published var deviceMeta = "点击「扫描车辆」查找附近的九号仪表"
     @Published var connected = false
-    @Published var authenticated = false
+    @Published var authenticated = false {
+        didSet { if authenticated { enforceProfileForVehicle() } }
+    }
     @Published var bluetoothState: CBManagerState = .unknown
 
     // 扫描
@@ -145,6 +147,8 @@ final class AppModel: ObservableObject {
     // 固件
     @Published var customDIS: CustomFirmware?
     @Published var customTFT: CustomFirmware?
+    /// MK：当前要写入的内置第三方固件包（灯效改包 / 原厂恢复包）。
+    var extraWriteAsset: FirmwareAsset?
     @Published var tftWriteTransport: TftWriteTransport = .wifi
     @Published var tftHotspotRecovery: TftHotspotRecovery?
     @Published var checks: [String: String] = [:]
@@ -159,7 +163,11 @@ final class AppModel: ObservableObject {
     @Published var alert: AlertState?
     @Published var lastRGB = Color(red: 1.0, green: 0.25, blue: 0.63)
     @Published var rgbForceWhiteChannel = true
-    @Published var rgbUseResponseWrite = true
+    @Published var rgbUseResponseWrite: Bool = {
+        UserDefaults.standard.object(forKey: "ninebot.rgb.useResponseWrite") as? Bool ?? true
+    }() {
+        didSet { UserDefaults.standard.set(rgbUseResponseWrite, forKey: "ninebot.rgb.useResponseWrite") }
+    }
     @Published var appearance: AppearanceMode = .light
     @Published var selfTestLines: [String] = []
     private var otaStartedAt = Date()
@@ -167,6 +175,13 @@ final class AppModel: ObservableObject {
     private var otaLastPacket = 0
     private var otaMsPerPacket: Double = 0
     @Published var selfTestOK: Bool?
+
+    // BGF 电池容量标定
+    @Published var bgfInfo: VehicleBLEClient.BgfInfo?
+    @Published var bgfBusy = false
+    @Published var bgfVoltageIndex = 0
+    @Published var bgfCapacityIndex = 0
+    private let bgfBackupKey = "bgfBackup"
 
     let client: VehicleBLEClient
     private let keyStore = PairingKeyStore()
@@ -560,7 +575,8 @@ final class AppModel: ObservableObject {
         let tftTransport = kind.isTFT ? (transport ?? tftWriteTransport) : nil
         let request = kind.describe(profile: selection.profile,
                                     customDIS: customDIS,
-                                    customTFT: customTFT)
+                                    customTFT: customTFT,
+                                    extraAsset: extraWriteAsset)
         let transportInstructions: String
         let manualConfirmation: String
         if let manualHotspot, manualHotspot.verification == .userConfirmedSSID {
@@ -605,6 +621,58 @@ final class AppModel: ObservableObject {
         )
     }
 
+    /// MK：写入清单里的任意内置固件包（第三方灯效改包、原厂恢复包），带两次确认。
+    func requestWriteBundled(_ asset: FirmwareAsset) {
+        guard selfTestOK == true else {
+            alert = AlertState(
+                title: "请先运行协议自检",
+                message: "在「关于」卡片里点「协议自检」，TEA / 初帧 / 会话帧三项全部通过后才允许写入固件。"
+            )
+            return
+        }
+        guard authenticated else {
+            alert = AlertState(title: "尚未认证", message: "请先完成 Encryption2 认证，再执行固件写入。")
+            return
+        }
+        guard !busy, !extraBusy, !throttleBusy else { return }
+        guard canWriteBuiltInFirmware else {
+            alert = AlertState(title: "车辆型号不匹配", message: "请连接并认证与该内置固件匹配的车辆。")
+            return
+        }
+        do {
+            _ = try FirmwareCatalog.load(asset)
+        } catch {
+            alert = AlertState(title: "固件不可写入", message: error.localizedDescription)
+            return
+        }
+        extraWriteAsset = asset
+        let kind = WriteKind.bundledExtra
+        let selection = writeSelection(for: kind)
+        let target = VehicleModelCatalog.displayName(selection.serial) ?? "前缀 \(connectedModelCode ?? "未知") 的车辆"
+        confirm = ConfirmState(
+            title: "确认写入：\(asset.label)",
+            message: "\(asset.fileName)\nsize \(asset.size)\n\n⚠️ 第三方改包，写入后灯效或限速表现可能与本车不一致。\n将写入 DIS 板（0x01）。",
+            confirmLabel: "继续",
+            destructive: true,
+            onConfirm: { [weak self] in
+                guard let self else { return }
+                self.confirm = nil
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    self.confirm = ConfirmState(
+                        title: "二次确认",
+                        message: "请核对目标车型为【\(selection.profile.rawValue)】，实车为【\(target)】。写入时保持车辆供电，写错板型或断电可能导致仪表无法启动。",
+                        confirmLabel: "确认写入",
+                        destructive: true,
+                        onConfirm: { [weak self] in
+                            guard let self else { return }
+                            self.executeWrite(kind, selection: selection, tftTransport: nil, manualHotspot: nil)
+                        }
+                    )
+                }
+            }
+        )
+    }
+
     private struct WriteSelection: Equatable {
         let profile: FirmwareProfile
         let deviceID: UUID?
@@ -612,6 +680,7 @@ final class AppModel: ObservableObject {
         let serial: String?
         let customName: String?
         let customData: Data?
+        let extraAssetName: String?
     }
 
     private func writeSelection(for kind: WriteKind) -> WriteSelection {
@@ -621,9 +690,11 @@ final class AppModel: ObservableObject {
         case .customTFT: custom = customTFT
         default: custom = nil
         }
+        let extraName = (kind == .bundledExtra) ? extraWriteAsset?.fileName : nil
         return WriteSelection(profile: profile, deviceID: connectedDeviceID, connectionGeneration: connectionGeneration,
                               serial: identity?.serial,
-                              customName: custom?.name, customData: custom?.data)
+                              customName: custom?.name, customData: custom?.data,
+                              extraAssetName: extraName)
     }
 
     private var connectedModelCode: String? {
@@ -639,16 +710,50 @@ final class AppModel: ObservableObject {
         VehicleModelCatalog.firmwareProfiles(for: identity?.serial)
     }
 
+    /// MK 定制：认证后按车辆锁定可选方案。
+    /// - 序列号能映射到车型：只允许该车型的方案，其余全部不可选。
+    /// - 序列号未收录（如 NZ MIX / 老款 FZ）：只允许 MK 手选方案，其它方案同样不可选。
+    var selectableProfiles: [FirmwareProfile] {
+        guard authenticated else { return FirmwareProfile.allCases }
+        let matched = matchingFirmwareProfiles
+        if matched.isEmpty { return FirmwareProfile.allCases.filter { $0.isMKManual } }
+        return matched
+    }
+
     var canWriteBuiltInFirmware: Bool {
-        authenticated && matchingFirmwareProfiles.contains(profile)
+        guard authenticated else { return false }
+        let matched = matchingFirmwareProfiles
+        if matched.isEmpty { return profile.isMKManual }
+        return matched.contains(profile)
     }
 
     func canSelectFirmwareProfile(_ target: FirmwareProfile) -> Bool {
-        !authenticated || matchingFirmwareProfiles.contains(target)
+        selectableProfiles.contains(target)
+    }
+
+    /// 认证完成后把方案纠正到车辆允许的范围，避免拿错车型的固件去刷。
+    private func enforceProfileForVehicle() {
+        let allowed = selectableProfiles
+        guard !allowed.contains(profile) else { return }
+        // 只有唯一匹配项时自动切过去；有多项（如 2PDA 两车共用）时留给用户手选，未选前禁止写入。
+        guard allowed.count == 1 else {
+            appendLog("[MODEL] 车辆对应多个方案，需手动选择：\(allowed.map(\.rawValue).joined(separator: " / "))")
+            return
+        }
+        let target = allowed[0]
+        profile = target
+        persistProfile()
+        appendLog("[MODEL] 按车辆锁定固件方案：\(target.rawValue)")
     }
 
     func selectFirmwareProfile(_ target: FirmwareProfile) {
-        guard !busy, !extraBusy, !throttleBusy, canSelectFirmwareProfile(target) else { return }
+        guard !busy, !extraBusy, !throttleBusy, canSelectFirmwareProfile(target) else {
+            if authenticated {
+                alert = AlertState(title: "车型不匹配",
+                                   message: "已认证的车辆只允许写入匹配的固件方案，请勿跨车型刷写。")
+            }
+            return
+        }
         profile = target
         persistProfile()
     }
@@ -667,7 +772,9 @@ final class AppModel: ObservableObject {
             return false
         }
         guard canWriteBuiltInFirmware else {
-            alert = AlertState(title: "车辆型号不匹配", message: "请连接并认证与该内置固件匹配的车辆。")
+            let allowed = selectableProfiles.map(\.rawValue).joined(separator: " / ")
+            alert = AlertState(title: "车型不匹配，已阻止写入",
+                               message: "当前车辆只允许写入：\(allowed.isEmpty ? "无内置方案" : allowed)。请先切到匹配的固件方案，跨车型刷写可能导致仪表无法启动。")
             return false
         }
         switch kind {
@@ -725,7 +832,8 @@ final class AppModel: ObservableObject {
                 }
                 let firmware = try kind.loadData(profile: selection.profile,
                                                  customDIS: customDIS,
-                                                 customTFT: customTFT)
+                                                 customTFT: customTFT,
+                                                 extraAsset: extraWriteAsset)
                 let importedHash: String?
                 switch kind {
                 case .customDIS: importedHash = customDIS?.sha256
@@ -1333,6 +1441,91 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: - BGF 电池容量标定
+
+    /// 当前选择的目标档位字节。
+    var bgfTargetProfile: Int {
+        BgfCatalog.profile(capacityIndex: bgfCapacityIndex, voltageIndex: bgfVoltageIndex)
+    }
+
+    var bgfHasBackup: Bool {
+        let serial = identity?.serial ?? "unknown"
+        return bgfBackups()[serial] != nil
+    }
+
+    private func bgfBackups() -> [String: Int] {
+        (UserDefaults.standard.dictionary(forKey: bgfBackupKey) as? [String: Int]) ?? [:]
+    }
+
+    /// 首次读取时自动备份原始档位（每台车只记一次）。
+    private func ensureBgfBackup(serial: String, profile: Int) {
+        var backups = bgfBackups()
+        if backups[serial] == nil {
+            backups[serial] = profile
+            UserDefaults.standard.set(backups, forKey: bgfBackupKey)
+            appendLog("[BGF] 已备份原始档位 0x\(String(profile, radix: 16).uppercased())")
+        }
+    }
+
+    func readBgf() {
+        guard authenticated, !bgfBusy else { return }
+        let device = connectedDeviceID
+        let serial = identity?.serial
+        bgfBusy = true
+        Task {
+            defer { bgfBusy = false }
+            do {
+                let info = try await client.readBgfInfo()
+                guard connectedDeviceID == device, identity?.serial == serial else { return }
+                bgfInfo = info
+                ensureBgfBackup(serial: serial ?? "unknown", profile: info.profile)
+                bgfVoltageIndex = info.profile & 15
+                bgfCapacityIndex = (info.profile >> 4) & 15
+                status = "已读取 BGF：\(BgfCatalog.capacityMah(info.profile)) mAh · \(BgfCatalog.voltage(info.profile))V"
+            } catch {
+                status = error.localizedDescription
+                alert = AlertState(title: "读取 BGF 失败", message: error.localizedDescription)
+            }
+        }
+    }
+
+    func writeBgf() {
+        guard authenticated, !bgfBusy else { return }
+        let device = connectedDeviceID
+        let serial = identity?.serial
+        let target = bgfTargetProfile
+        bgfBusy = true
+        Task {
+            defer { bgfBusy = false }
+            do {
+                let actual = try await client.writeBgfProfile(target)
+                guard connectedDeviceID == device, identity?.serial == serial else { return }
+                if let info = bgfInfo {
+                    bgfInfo = VehicleBLEClient.BgfInfo(
+                        profile: actual, soc: info.soc, capacity: BgfCatalog.capacityMah(actual),
+                        voltageConfig: info.voltageConfig, meterVersion: info.meterVersion)
+                }
+                status = "容量档写入成功，回读一致"
+                appendLog("[BGF] 写入档位 0x\(String(actual, radix: 16).uppercased())")
+            } catch {
+                status = error.localizedDescription
+                alert = AlertState(title: "容量档写入失败", message: error.localizedDescription)
+            }
+        }
+    }
+
+    /// 恢复本机备份的原始档位（填回选择器，确认后再写入）。
+    func restoreBgfBackup() {
+        let serial = identity?.serial ?? "unknown"
+        guard let original = bgfBackups()[serial] else {
+            alert = AlertState(title: "没有备份", message: "本机没有找到这台车的原始档位备份。")
+            return
+        }
+        bgfVoltageIndex = original & 15
+        bgfCapacityIndex = (original >> 4) & 15
+        status = "已填回备份档位，确认后点写入"
+    }
+
     // MARK: - 日志
 
     private static let logLineLimit = 400
@@ -1414,6 +1607,7 @@ enum WriteKind {
     case mmax2TftReference
     case mmax2TftCardToggle
     case tftStock
+    case bundledExtra
     case customDIS
     case customTFT
 
@@ -1428,6 +1622,7 @@ enum WriteKind {
         switch self {
         case .disStock: return "DIS 原厂"
         case .disSpeed: return "DIS 显示解锁"
+        case .bundledExtra: return "内置固件包"
         case .disVoltageStock: return "DIS 原厂 + 时间电压"
         case .disVoltageUnlock: return "DIS 显示解锁 + 时间电压"
         case .disRescue: return "DIS F2Z 救砖"
@@ -1451,8 +1646,17 @@ enum WriteKind {
         let message: String
     }
 
-    func describe(profile: FirmwareProfile, customDIS: CustomFirmware?, customTFT: CustomFirmware?) -> Description {
+    func describe(profile: FirmwareProfile, customDIS: CustomFirmware?, customTFT: CustomFirmware?,
+                  extraAsset: FirmwareAsset? = nil) -> Description {
         switch self {
+        case .bundledExtra:
+            guard let asset = extraAsset else {
+                return Description(title: "内置固件", message: "没有选中要写入的内置固件。")
+            }
+            return Description(
+                title: asset.label,
+                message: "\(asset.fileName)\nsize \(asset.size)\n⚠️ 第三方改包，写入前请确认车型与来源。\n将写入 DIS 板（0x01）。"
+            )
         case .disStock:
             guard let asset = FirmwareCatalog.stock(for: profile) else {
                 return Description(title: "DIS 原厂", message: "当前方案没有原厂恢复固件。")
@@ -1546,8 +1750,14 @@ enum WriteKind {
         }
     }
 
-    func loadData(profile: FirmwareProfile, customDIS: CustomFirmware?, customTFT: CustomFirmware?) throws -> Data {
+    func loadData(profile: FirmwareProfile, customDIS: CustomFirmware?, customTFT: CustomFirmware?,
+                  extraAsset: FirmwareAsset? = nil) throws -> Data {
         switch self {
+        case .bundledExtra:
+            guard let asset = extraAsset else {
+                throw BLEError.message("没有选中要写入的内置固件")
+            }
+            return try FirmwareCatalog.load(asset)
         case .disStock:
             guard let asset = FirmwareCatalog.stock(for: profile) else {
                 throw BLEError.message("当前方案没有原厂恢复固件")
