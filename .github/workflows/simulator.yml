@@ -1,0 +1,48 @@
+name: Build simulator IPA (fast)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SimulatorApp/**"
+      - "Resources/Simulator/**"
+      - "scripts/assets_crypt.sh"
+      - "project.yml"
+      - ".github/workflows/simulator.yml"
+
+jobs:
+  arm64:
+    name: MKSimulator (macos-15 arm64)
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Decrypt assets
+        env:
+          MK_STOCK_KEY: ${{ secrets.MK_STOCK_KEY }}
+        run: |
+          bash scripts/assets_crypt.sh check
+          bash scripts/assets_crypt.sh decrypt
+      - name: Build
+        run: |
+          xcodebuild -project NinebotDebug.xcodeproj -scheme MKSimulator \
+            -configuration Release -sdk iphoneos -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package
+        run: |
+          APP="build-sim/Build/Products/Release-iphoneos/MKSimulator.app"
+          test -f "$APP/Simulator/index.html"
+          test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = "10"
+          rm -rf PayloadSim MKSimulator-unsigned.ipa
+          mkdir -p PayloadSim && cp -R "$APP" PayloadSim/
+          zip -qry MKSimulator-unsigned.ipa PayloadSim
+          ls -lh MKSimulator-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MKSimulator-unsigned-ipa-arm64
+          path: MKSimulator-unsigned.ipa
+          retention-days: 30
