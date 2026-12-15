@@ -60,7 +60,7 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
         case .mmax110mk2:
             return "上游收录的用户提供原厂 DIS 包，仅用于序列号以 2VDA 开头的 MMAX110 Mk2。实车写入待验证。"
         case .nzmix:
-            return "MK 手选方案：v3.14 原厂恢复、v3.14 显示解速、待机呼吸、待机呼吸＋加速爆闪＋切换＋电压、待机粉色呼吸＋加速爆闪都能直接写入（写入前两次确认）。改包实车表现待验证。"
+            return "MK 手选方案：v3.14 原厂恢复、v3.14 显示解速、待机呼吸、待机呼吸＋加速爆闪＋切换＋电压都能直接写入（写入前两次确认）。改包实车表现待验证。"
         case .f90m:
             return "MK 手选方案：v2.5.11 原厂恢复、v2.5.11 显示解速、待机呼吸＋加速爆闪＋切换＋电压都能直接写入（写入前两次确认）。目标车型与实车写入待验证。"
         default:
@@ -268,13 +268,6 @@ enum FirmwareCatalog {
         sha256: "d074a84e0ce663bb2f620964222ac7c4d69b177df6d53a136374b70f42503d67",
         plainSha256: "9fcc92dbf17f647a59ad0ef94f72695950831e8bee81d01b11025caf1effc063",
         size: 102_408, label: "NZ MIX DIS v3.14 显示解速（未实车验证）", thirdParty: true
-    )
-
-    static let nzmixStandbyPink = FirmwareAsset(
-        fileName: "NZMIX_DIS_StandbyPinkBreathingBoost.bin",
-        sha256: "7287da3945068174fffd3726e9ca8cf05af7c2dac1401d26117a123197cb0206",
-        plainSha256: "a7c25002e0d11a50dd13ae996eac63e354a6c71dd0be8eea9857dc48bdc9c752",
-        size: 102_408, label: "NZ MIX 待机粉色呼吸＋加速爆闪（含显示解速）", thirdParty: true
     )
 
     static let f90mStock = FirmwareAsset(
@@ -501,7 +494,7 @@ enum FirmwareCatalog {
     static func extraWriteAssets(for profile: FirmwareProfile) -> [FirmwareAsset] {
         switch profile {
         case .nzmix:
-            return [nzmixLampBreath, nzmixLampBreathBoostVoltage, nzmixStandbyPink]
+            return [nzmixLampBreath, nzmixLampBreathBoostVoltage]
         case .f90m:
             return [f90mLampBreathBoostVoltage]
         default:
@@ -523,7 +516,7 @@ enum FirmwareCatalog {
         case .mmax2:
             assets += [mmax2TftReference, mmax2TftCardToggle]
         case .nzmix:
-            assets += [nzmixStandbyPink, nzmixLampBreath, nzmixLampBreathBoostVoltage]
+            assets += [nzmixLampBreath, nzmixLampBreathBoostVoltage]
         case .f90m:
             assets.append(f90mLampBreathBoostVoltage)
         default:
@@ -612,7 +605,7 @@ enum FirmwareCatalog {
     private static let knownDISAssets = [
         mzmix25Stock.labeled("DIS 原厂 v3.1.5（MZ MIX 25 与 MZMAX2025 共用载荷）"),
         lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14, mz3SpeedToggle,
-        nzmixStandbyPink, nzmixLampBreath, nzmixLampBreathBoostVoltage, f90mLampBreathBoostVoltage,
+        nzmixLampBreath, nzmixLampBreathBoostVoltage, f90mLampBreathBoostVoltage,
     ] + FirmwareProfile.allCases.flatMap { profile in
         [stock(for: profile), speed(for: profile), voltage(for: profile, stock: true),
          voltage(for: profile, stock: false), rescue(for: profile)].compactMap { $0 }
