@@ -27,6 +27,7 @@ jobs:
         run: |
           bash scripts/assets_crypt.sh check
           bash scripts/assets_crypt.sh decrypt
+          rm -f Resources/Simulator/*.enc Resources/Simulator/Stocks/*.enc
       - name: Build
         run: |
           xcodebuild -project NinebotDebug.xcodeproj -scheme MKSimulator \
@@ -37,9 +38,9 @@ jobs:
           APP="build-sim/Build/Products/Release-iphoneos/MKSimulator.app"
           test -f "$APP/Simulator/index.html"
           test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = "10"
-          rm -rf PayloadSim MKSimulator-unsigned.ipa
-          mkdir -p PayloadSim && cp -R "$APP" PayloadSim/
-          zip -qry MKSimulator-unsigned.ipa PayloadSim
+          rm -rf Payload MKSimulator-unsigned.ipa
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry MKSimulator-unsigned.ipa Payload
           ls -lh MKSimulator-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:

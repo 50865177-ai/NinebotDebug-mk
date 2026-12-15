@@ -112,6 +112,7 @@ jobs:
           test -f Resources/Simulator/stocks.json
           bash scripts/assets_crypt.sh check
           bash scripts/assets_crypt.sh decrypt
+          rm -f Resources/Simulator/*.enc Resources/Simulator/Stocks/*.enc
           test -f Resources/Simulator/index.html
           test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = "10"
 
@@ -134,10 +135,10 @@ jobs:
           test -d "$APP"
           test -f "$APP/Simulator/index.html"
           test -d "$APP/Simulator/Stocks"
-          rm -rf PayloadSim MKSimulator-unsigned.ipa
-          mkdir -p PayloadSim
-          cp -R "$APP" PayloadSim/
-          zip -qry MKSimulator-unsigned.ipa PayloadSim
+          rm -rf Payload MKSimulator-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry MKSimulator-unsigned.ipa Payload
           ls -lh MKSimulator-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
