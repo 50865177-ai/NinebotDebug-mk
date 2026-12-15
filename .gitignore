@@ -14,3 +14,4 @@ keystore.properties
 # unit-test outputs (scripts/ci-unit-test.sh)
 UnitTestResults*.xcresult/
 unit-test.log
+Resources/Simulator/Stocks/*.bin

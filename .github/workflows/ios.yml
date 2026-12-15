@@ -85,3 +85,63 @@ jobs:
           name: NinebotDebug-unsigned-ipa
           path: NinebotDebug-unsigned.ipa
           retention-days: 30
+
+  # 仪表模拟器（mk）：独立 App，只依赖内置页面与固件，和上面两个 job 互不牵连。
+  simulator:
+    name: Build simulator IPA
+    runs-on: macos-15-intel
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      # 仓库里只有加密包（页面 + 10 份固件），密钥在 Actions Secret MK_STOCK_KEY，
+      # 只在构建机上解出明文；拿到仓库源码也拼不出能用的 App。
+      - name: Decrypt simulator assets
+        env:
+          MK_STOCK_KEY: ${{ secrets.MK_STOCK_KEY }}
+        run: |
+          test -f Resources/Simulator/stocks.json
+          bash scripts/assets_crypt.sh check
+          bash scripts/assets_crypt.sh decrypt
+          test -f Resources/Simulator/index.html
+          test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = "10"
+
+      - name: Build simulator (no code signing)
+        run: |
+          xcodebuild \
+            -project NinebotDebug.xcodeproj \
+            -scheme MKSimulator \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build-sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package Payload
+        run: |
+          APP="build-sim/Build/Products/Release-iphoneos/MKSimulator.app"
+          test -d "$APP"
+          test -f "$APP/Simulator/index.html"
+          test -d "$APP/Simulator/Stocks"
+          rm -rf PayloadSim MKSimulator-unsigned.ipa
+          mkdir -p PayloadSim
+          cp -R "$APP" PayloadSim/
+          zip -qry MKSimulator-unsigned.ipa PayloadSim
+          ls -lh MKSimulator-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MKSimulator-unsigned-ipa
+          path: MKSimulator-unsigned.ipa
+          retention-days: 30
