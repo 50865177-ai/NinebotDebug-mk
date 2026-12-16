@@ -144,6 +144,10 @@ extension StockBridge {
             let items = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
             for url in items where url.lastPathComponent.hasSuffix(".log") { try? fm.removeItem(at: url) }
             sendList(dir)
+        case "remove":
+            let name = safeName((body["name"] as? String) ?? "")
+            if !name.isEmpty { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
+            sendList(dir)
         case "read":
             let name = safeName((body["name"] as? String) ?? "")
             let url = dir.appendingPathComponent(name)
