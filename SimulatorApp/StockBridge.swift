@@ -60,6 +60,7 @@ final class StockBridge: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "mklog" { handleLog(message); return }
         guard message.name == "stock", let id = message.body as? String else { return }
         guard let file = files[id] else {
             reply(error: "清单里没有 \(id)", id: id)
@@ -97,5 +98,68 @@ final class StockBridge: NSObject, WKScriptMessageHandler {
 
     private func reply(error: String, id: String) {
         webView?.evaluateJavaScript("window.MK_onStockError(\(jsString(id)),\(jsString(error)));")
+    }
+}
+
+// MARK: - 刷写日志（存到「文件」App 的 mk-logs 目录）
+
+extension StockBridge {
+
+    private func logDir() -> URL? {
+        guard let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        let dir = base.appendingPathComponent("mk-logs", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
+
+    private func safeName(_ raw: String) -> String {
+        let ok = raw.map { ch -> Character in
+            if ch.isLetter || ch.isNumber || ch == "." || ch == "-" || ch == "_" { return ch }
+            return "_"
+        }
+        let name = String(ok)
+        return name.isEmpty ? "log.log" : name
+    }
+
+    private func runJS(_ code: String) {
+        DispatchQueue.main.async { [weak self] in self?.webView?.evaluateJavaScript(code) }
+    }
+
+    func handleLog(_ message: WKScriptMessage) {
+        guard let body = message.body as? [String: Any], let op = body["op"] as? String else { return }
+        guard let dir = logDir() else { return }
+        switch op {
+        case "saveBrick", "saveLast":
+            let name = safeName((body["name"] as? String) ?? "log.log")
+            let text = (body["text"] as? String) ?? ""
+            let url = dir.appendingPathComponent(name)
+            try? text.data(using: .utf8)?.write(to: url, options: .atomic)
+            sendList(dir)
+        case "list":
+            sendList(dir)
+        case "read":
+            let name = safeName((body["name"] as? String) ?? "")
+            let url = dir.appendingPathComponent(name)
+            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            runJS("window.MK_onLogText && MK_onLogText(\(jsString(name)),\(jsString(text)));")
+        default:
+            break
+        }
+    }
+
+    private func sendList(_ dir: URL) {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey])) ?? []
+        var rows: [[String: Any]] = []
+        for url in items where url.lastPathComponent.hasSuffix(".log") {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            rows.append(["name": url.lastPathComponent, "size": size])
+        }
+        rows.sort { ($0["name"] as? String ?? "") > ($1["name"] as? String ?? "") }
+        let data = (try? JSONSerialization.data(withJSONObject: rows, options: [])) ?? Data("[]".utf8)
+        let json = String(data: data, encoding: .utf8) ?? "[]"
+        runJS("window.MK_onLogs && MK_onLogs(\(json));")
     }
 }

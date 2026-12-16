@@ -10,6 +10,7 @@ struct SimulatorWebView: UIViewRepresentable {
 
         let controller = WKUserContentController()
         controller.add(bridge, name: "stock")
+        controller.add(bridge, name: "mklog")
         if let js = bridge.manifestScript {
             controller.addUserScript(WKUserScript(source: js,
                                                   injectionTime: .atDocumentStart,
