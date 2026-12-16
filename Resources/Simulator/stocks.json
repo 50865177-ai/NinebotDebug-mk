@@ -148,5 +148,20 @@
   "sp": null,
   "rst": null,
   "note": ""
+ },
+ {
+  "id": "mzmix25",
+  "name": "MZMIX25 · 彩屏 TFT 原装",
+  "series": "MZ MIX 25",
+  "skin": "tft",
+  "file": "mzmix25.bin",
+  "encSize": 412732,
+  "plainSize": 412732,
+  "encSha": "b19d909ef500d7d2",
+  "plainSha": "b19d909ef500d7d2",
+  "d2x5": false,
+  "sp": null,
+  "rst": null,
+  "note": "明文包，未做 TEA"
  }
 ]
