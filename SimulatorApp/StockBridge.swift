@@ -1,5 +1,6 @@
 import Foundation
 import WebKit
+import UIKit
 
 /// 原装固件桥：页面上只放 id，真正的字节留在 App 包里。
 /// 页面调 `webkit.messageHandlers.stock.postMessage(id)`，
@@ -114,6 +115,31 @@ extension StockBridge {
         return dir
     }
 
+    private func fwDir() -> URL {
+        let base = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let dir = base.appendingPathComponent("mk-fw", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        return dir
+    }
+
+    /// 把生成的固件交给系统分享面板：可「存储到文件」或发给别人
+    private func share(_ url: URL) {
+        DispatchQueue.main.async { [weak self] in
+            guard let host = self?.webView?.window?.rootViewController else { return }
+            var top = host
+            while let presented = top.presentedViewController { top = presented }
+            let ac = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            if let pop = ac.popoverPresentationController {
+                pop.sourceView = top.view
+                pop.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.midY, width: 1, height: 1)
+                pop.permittedArrowDirections = []
+            }
+            top.present(ac, animated: true)
+        }
+    }
+
     private func safeName(_ raw: String) -> String {
         let ok = raw.map { ch -> Character in
             if ch.isLetter || ch.isNumber || ch == "." || ch == "-" || ch == "_" { return ch }
@@ -155,6 +181,22 @@ extension StockBridge {
             let name = safeName((body["name"] as? String) ?? "")
             if !name.isEmpty { try? FileManager.default.removeItem(at: dir.appendingPathComponent(name)) }
             sendList(dir)
+        case "saveFw":
+            let name = safeName((body["name"] as? String) ?? "light.fw")
+            let b64 = (body["data"] as? String) ?? ""
+            guard let data = Data(base64Encoded: b64), data.count > 1024 else {
+                runJS("window.MK_onFwSavedError && MK_onFwSavedError(\"固件字节不完整\");")
+                return
+            }
+            let dir2 = fwDir()
+            let url = dir2.appendingPathComponent(name)
+            do {
+                try data.write(to: url, options: .atomic)
+                runJS("window.MK_onFwSaved && MK_onFwSaved(\(jsString(url.lastPathComponent)),\(jsString(url.path)),\(data.count));")
+                share(url)
+            } catch {
+                runJS("window.MK_onFwSavedError && MK_onFwSavedError(\(jsString(error.localizedDescription)));")
+            }
         case "read":
             let name = safeName((body["name"] as? String) ?? "")
             let url = dir.appendingPathComponent(name)
