@@ -114,7 +114,7 @@ jobs:
           bash scripts/assets_crypt.sh decrypt
           rm -f Resources/Simulator/*.enc Resources/Simulator/Stocks/*.enc
           test -f Resources/Simulator/index.html
-          test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = "10"
+          test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = "11"
 
       - name: Build simulator (no code signing)
         run: |

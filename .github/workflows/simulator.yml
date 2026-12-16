@@ -37,7 +37,7 @@ jobs:
         run: |
           APP="build-sim/Build/Products/Release-iphoneos/MKSimulator.app"
           test -f "$APP/Simulator/index.html"
-          test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = "10"
+          test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = "11"
           rm -rf Payload MKSimulator-unsigned.ipa
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry MKSimulator-unsigned.ipa Payload
