@@ -37,7 +37,8 @@ jobs:
         run: |
           APP="build-sim/Build/Products/Release-iphoneos/MKSimulator.app"
           test -f "$APP/Simulator/index.html"
-          test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = "11"
+          test "$(find "$APP/Simulator/Stocks" -name '*.bin' | wc -l | tr -d ' ')" = \
+               "$(python3 -c 'import json;print(len(json.load(open("Resources/Simulator/stocks.json"))))')"
           rm -rf Payload MKSimulator-unsigned.ipa
           mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry MKSimulator-unsigned.ipa Payload
