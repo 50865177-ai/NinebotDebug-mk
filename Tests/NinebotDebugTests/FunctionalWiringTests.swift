@@ -6,8 +6,8 @@ import XCTest
 final class FunctionalWiringTests: XCTestCase {
     func testVersionAndBundleIdentity() throws {
         let info = try XCTUnwrap(Bundle.main.infoDictionary)
-        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "2.9.1")
-        XCTAssertEqual(info["CFBundleVersion"] as? String, "99")
+        XCTAssertEqual(info["CFBundleShortVersionString"] as? String, "2.9.2")
+        XCTAssertEqual(info["CFBundleVersion"] as? String, "100")
         XCTAssertEqual(info["CFBundleIdentifier"] as? String, "com.reawork.tftpatcher")
     }
 
@@ -19,6 +19,8 @@ final class FunctionalWiringTests: XCTestCase {
     func testVehicleSpecificLock() {
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0PDBI2446J5329"), [.nzmix])
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "N9DFD2331J0242"), [.f90m])
+        XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "47DBE2626A0128"), [.mz1_30])
+        XCTAssertTrue(VehicleModelCatalog.isKnownSerial("47DBE2626A0128"))
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0WDAXXXXXXXXXX"), [.mzmix2024, .untested])
         XCTAssertTrue(VehicleModelCatalog.firmwareProfiles(for: "ZZZZXXXXXXXXXX").isEmpty)
         XCTAssertTrue(VehicleModelCatalog.isKnownSerial("0PDBI2446J5329"))
@@ -90,6 +92,6 @@ final class FunctionalWiringTests: XCTestCase {
         let files = (try? FileManager.default.contentsOfDirectory(
             atPath: Bundle.main.bundlePath + "/Firmware"
         )) ?? []
-        XCTAssertEqual(files.count, 45, "内置固件数量应为 45 份")
+        XCTAssertEqual(files.count, 51, "内置固件数量应为 51 份")
     }
 }
