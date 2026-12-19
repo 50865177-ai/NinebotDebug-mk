@@ -30,6 +30,21 @@
   "note": ""
  },
  {
+  "id": "vzmix_v327",
+  "name": "VZMIX DIS v3.2.7 原装",
+  "series": "VZ MIX",
+  "skin": "lcd",
+  "file": "vzmix_v327.bin",
+  "encSize": 99888,
+  "plainSize": 99884,
+  "encSha": "c6fec3c61b19a26b",
+  "plainSha": "56dd6c62915eed07",
+  "d2x5": false,
+  "sp": "0x20004000",
+  "rst": "0x80192d5",
+  "note": ""
+ },
+ {
   "id": "cz90_v1323",
   "name": "CZ90 DIS v1.3.23 原装",
   "series": "CZ90",
@@ -163,5 +178,20 @@
   "sp": null,
   "rst": null,
   "note": ""
+ },
+ {
+  "id": "mz1_30_v204",
+  "name": "MZ1 30 DIS v2.0.4 原装",
+  "series": "MZ1 30",
+  "skin": "tft",
+  "file": "mz1_30_v204.bin",
+  "encSize": 367104,
+  "plainSize": 367100,
+  "encSha": "01f9ae9a0d97ad2e",
+  "plainSha": "f834fb5624927b3e",
+  "d2x5": false,
+  "sp": null,
+  "rst": null,
+  "note": "RAW F43VCU 容器，前 1024 字节为头"
  }
 ]

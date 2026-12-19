@@ -15,6 +15,8 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
     case f2z110max = "F2z 110 Max"
     case nzmix = "NZMIX"
     case f90m = "F90M / 老款 FZMix"
+    case vzmix = "VZMIX"
+    case mz1_30 = "MZ1 30"
 
     var id: String { rawValue }
 
@@ -22,8 +24,8 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
     var hasVoltageOptions: Bool { isMzMix }
     var hasTFT: Bool { FirmwareCatalog.tft(for: self) != nil }
     var hasRescue: Bool { self == .f2z110 }
-    /// MK 定制：NZ MIX / F90 属于手选方案，没有序列号映射，认证后仍需可选可写。
-    var isMKManual: Bool { self == .nzmix || self == .f90m }
+    /// MK 定制：NZ MIX / F90 / VZMIX / MZ1 30 属于手选方案，没有序列号映射，认证后仍需可选可写。
+    var isMKManual: Bool { self == .nzmix || self == .f90m || self == .vzmix || self == .mz1_30 }
 
     var subtitle: String {
         switch self {
@@ -41,6 +43,8 @@ enum FirmwareProfile: String, CaseIterable, Identifiable {
         case .f2z110max: return "F2z 110 Max v2401"
         case .nzmix: return "NZ MIX DIS v314"
         case .f90m: return "F90/老款FZ DIS v2.5.11"
+        case .vzmix: return "VZMIX DIS v3.2.7"
+        case .mz1_30: return "MZ1 30 DIS v2.0.4"
         }
     }
 
@@ -358,6 +362,52 @@ enum FirmwareCatalog {
         size: 1_791_552, label: "F2z 110 TFT v342（临时固件）", thirdParty: false
     )
 
+    // MARK: - MZMIX2024 配套 / VZMIX / MZ1 30
+
+    /// DIS 菜单面板 v14（TFT R4），配 TFT 2 用。
+    static let mzmixDisTft2 = FirmwareAsset(
+        fileName: "DIS_v601_v4_Lighting_BLE_v14_Settings_TFT_R4_blueEncrypt.bin",
+        sha256: "77c36de59ecd2dcea6e660bf70fddbd4611982922536879fa5ba96feeff4fd5c",
+        plainSha256: "4a15bcbc9deaf585941c1e9549d778d81f8f53532e4b2418e7539b7cd3e01fce",
+        size: 392_968, label: "DIS 菜单面板 v14 · 配 TFT 2 用", thirdParty: false
+    )
+
+    /// TFT 实用版 v19.4，配 DIS 1 用。
+    static let mzmixTftV19 = FirmwareAsset(
+        fileName: "TFT_Z019CYX25E8C8297_v341_practical_v19_4_blueEncrypt.bin",
+        sha256: "f18b363b4e31bec5e6acc3a830b90d7d8941900da47ac7914f30b1b695bedd76",
+        plainSha256: "2d309bb9da2840f04d4dc0052061ee9841e0c6a743020c1ae579f22d15d60ff9",
+        size: 1_812_784, label: "TFT 实用版 v19.4 · 配 DIS 1 用", thirdParty: false
+    )
+
+    static let vzmixStock = FirmwareAsset(
+        fileName: "VZMIX_DIS_v3_2_7_stock.bin",
+        sha256: "c6fec3c61b19a26b4b8e0c13e858a9d1d9ef21780ac816309944a8869b08734c",
+        plainSha256: "56dd6c62915eed07c48b383f52828cd0fd08e08f1f0f685c915030119f0f7c21",
+        size: 99_888, label: "VZMIX DIS v3.2.7 原厂", thirdParty: false
+    )
+
+    static let vzmixSpeed = FirmwareAsset(
+        fileName: "VZMIX_DIS_v3_2_7_speed.bin",
+        sha256: "99d1da481d9b840d6dc93832f6f8b0e861500fe8c97161cdbf709e387fe23e62",
+        plainSha256: "0a1b2aef6f24b754146feed166e5f90370ae55e8e5b7c3c21f65821f90f3d03e",
+        size: 99_888, label: "VZMIX DIS v3.2.7 显示解速", thirdParty: false
+    )
+
+    static let mz1Stock = FirmwareAsset(
+        fileName: "MZ1_30_DIS_v2_0_4_stock.bin",
+        sha256: "01f9ae9a0d97ad2ec249cd91a7e3d6f72966a82d85221165a961a26fa35de80b",
+        plainSha256: "f834fb5624927b3e6ae8706d778dd9c277c29c097834a53d31f98f5e672e43ba",
+        size: 367_104, label: "MZ1 30 DIS v2.0.4 原厂", thirdParty: false
+    )
+
+    static let mz1SpeedKw = FirmwareAsset(
+        fileName: "MZ1_30_DIS_v2_0_4_speed_kw.bin",
+        sha256: "af40988b50df9ca53ca9f7d3587661e673ca4394d25ab6a44b678f5dbd1028d5",
+        plainSha256: "eb8485047b1eb2c1b2c0fb96fc32a0b2b2d30f60e96aeedc968eb95af82f02de",
+        size: 367_104, label: "MZ1 30 DIS v2.0.4 解速 + 功率显示", thirdParty: false
+    )
+
     // MARK: TFT
 
     static let tftStock = FirmwareAsset(
@@ -444,6 +494,8 @@ enum FirmwareCatalog {
         case .f2z110max: return f2zMaxStock
         case .nzmix: return nzmixStock
         case .f90m: return f90mStock
+        case .vzmix: return vzmixStock
+        case .mz1_30: return mz1Stock
         }
     }
 
@@ -462,6 +514,8 @@ enum FirmwareCatalog {
         case .f2z110max: return f2zMaxSpeed
         case .nzmix: return nzmixDisplay
         case .f90m: return f90mSpeed
+        case .vzmix: return vzmixSpeed
+        case .mz1_30: return mz1SpeedKw
         }
     }
 
@@ -517,7 +571,8 @@ enum FirmwareCatalog {
         ].compactMap { $0 }
         switch profile {
         case .mzmix2024:
-            assets += [lightingFirmwareV14, lightingFirmwareV13, lightingFirmwareV12, lightingFirmware, mzMixPowerPanel]
+            assets += [lightingFirmwareV14, lightingFirmwareV13, lightingFirmwareV12, lightingFirmware,
+                       mzMixPowerPanel, mzmixDisTft2, mzmixTftV19]
         case .mz3_30:
             assets += [mz3SpeedToggle, mz3TftEgg]
         case .mmax2:
@@ -606,13 +661,13 @@ enum FirmwareCatalog {
 
     private static let knownTFTAssets = [
         tftStock, f2zTft, mz3StockTft.labeled("TFT 原厂 v607（v2.5.15，共用载荷）"),
-        mz3TftEgg, mzMixPowerPanel, mmax2TftReference, mmax2TftCardToggle,
+        mz3TftEgg, mzMixPowerPanel, mmax2TftReference, mmax2TftCardToggle, mzmixTftV19,
     ]
 
     private static let knownDISAssets = [
         mzmix25Stock.labeled("DIS 原厂 v3.1.5（MZ MIX 25 与 MZMAX2025 共用载荷）"),
         lightingFirmware, lightingFirmwareV12, lightingFirmwareV13, lightingFirmwareV14, mz3SpeedToggle,
-        nzmixLampBreath, nzmixLampTripleVoltage, f90mTripleNitro, f90mTripleBoost,
+        nzmixLampBreath, nzmixLampTripleVoltage, f90mTripleNitro, f90mTripleBoost, mzmixDisTft2,
     ] + FirmwareProfile.allCases.flatMap { profile in
         [stock(for: profile), speed(for: profile), voltage(for: profile, stock: true),
          voltage(for: profile, stock: false), rescue(for: profile)].compactMap { $0 }

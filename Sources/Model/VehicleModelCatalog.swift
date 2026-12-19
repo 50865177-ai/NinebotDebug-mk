@@ -23,6 +23,7 @@ enum VehicleModelCatalog {
         ("36DC", "FZ330"),
         ("36DB", "Fz3 110"),
         ("3QDB", "Fz5 110"),
+        ("47DB", "Mz1 30"),
         ("4LDA", "Mz3 30"),
         ("4LDB", "Mz3 30闪骑"),
         ("2HDC", "N3 70c"),
@@ -70,6 +71,7 @@ enum VehicleModelCatalog {
         case "0PDB": return [.nzmix]
         case "N9DF": return [.f90m]
         case "4LDA", "4LDB": return [.mz3_30]
+        case "47DB": return [.mz1_30]
         case "36DB": return [.fz3_110]
         case "36DC": return [.fz330]
         case "0MDA": return [.cz90]
