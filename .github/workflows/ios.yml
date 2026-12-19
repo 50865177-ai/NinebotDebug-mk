@@ -114,7 +114,8 @@ jobs:
           bash scripts/assets_crypt.sh decrypt
           rm -f Resources/Simulator/*.enc Resources/Simulator/Stocks/*.enc
           test -f Resources/Simulator/index.html
-          test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = "11"
+          test "$(find Resources/Simulator/Stocks -name '*.bin' | wc -l | tr -d ' ')" = \
+               "$(python3 -c 'import json;print(len(json.load(open("Resources/Simulator/stocks.json"))))')"
 
       - name: Build simulator (no code signing)
         run: |
