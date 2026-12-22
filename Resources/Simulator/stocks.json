@@ -193,5 +193,20 @@
   "sp": null,
   "rst": null,
   "note": "RAW F43VCU 容器，前 1024 字节为头"
+ },
+ {
+  "id": "mzmix25_full",
+  "name": "MZMIX25 · 完整版（工坊底座）",
+  "series": "MZ MIX 25",
+  "skin": "tft",
+  "file": "mzmix25_full.bin",
+  "encSize": 412732,
+  "plainSize": 412732,
+  "encSha": "2f7c99d171a8b317",
+  "plainSha": "b19d909ef500d7d2",
+  "d2x5": false,
+  "sp": null,
+  "rst": null,
+  "note": "工坊合成 MZ MIX 2025 灯效用的完整包，长度/CRC 自洽"
  }
 ]
