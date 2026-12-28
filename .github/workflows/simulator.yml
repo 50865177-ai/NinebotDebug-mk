@@ -12,8 +12,8 @@ on:
 
 jobs:
   arm64:
-    name: MKSimulator (macos-14 intel)
-    runs-on: macos-14-intel
+    name: MKSimulator (macos-13)
+    runs-on: macos-13
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
