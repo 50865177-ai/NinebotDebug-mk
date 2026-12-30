@@ -208,5 +208,20 @@
   "sp": null,
   "rst": null,
   "note": "工坊合成 MZ MIX 2025 灯效用的完整包，长度/CRC 自洽"
+ },
+ {
+  "id": "mzmix25_speed",
+  "name": "MZMIX25 · 解速底座（工坊用）",
+  "series": "MZ MIX 25",
+  "skin": "tft",
+  "file": "mzmix25_speed.bin",
+  "encSize": 412752,
+  "plainSize": 412732,
+  "encSha": "a190ff8e2d46cce5",
+  "plainSha": "0adbd7f4d96152a0",
+  "d2x5": false,
+  "sp": null,
+  "rst": null,
+  "note": "工坊合成 MZ MIX 2025 灯效的解速底座：0x27A19 + 0x27A84 段已解速，只叠加配色"
  }
 ]
