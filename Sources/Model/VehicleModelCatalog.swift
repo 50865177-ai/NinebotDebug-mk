@@ -18,6 +18,7 @@ enum VehicleModelCatalog {
         ("N4DI", "Dz110P Mk2"),
         ("1PDB", "Kz110"),
         ("0KDK", "F2z110 MAX"),
+        ("0KDA", "F2z 110"),
         ("0MDA", "Cz90"),
         ("26DA", "Fz1 60"),
         ("36DC", "FZ330"),
@@ -80,6 +81,7 @@ enum VehicleModelCatalog {
         case "1RDA", "1RDF": return [.mmax2]
         case "2VDA": return [.mmax110mk2]
         case "0KDK": return [.f2z110max]
+        case "0KDA": return [.f2z110]
         default: return []
         }
     }

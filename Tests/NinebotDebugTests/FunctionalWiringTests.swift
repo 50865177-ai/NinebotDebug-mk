@@ -20,6 +20,8 @@ final class FunctionalWiringTests: XCTestCase {
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0PDBI2446J5329"), [.nzmix])
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "N9DFD2331J0242"), [.f90m])
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "47DBE2626A0128"), [.mz1_30])
+        XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0KDAF2451J0248"), [.f2z110])
+        XCTAssertTrue(VehicleModelCatalog.isKnownSerial("0KDAF2451J0248"))
         XCTAssertTrue(VehicleModelCatalog.isKnownSerial("47DBE2626A0128"))
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0WDAXXXXXXXXXX"), [.mzmix2024, .untested])
         XCTAssertTrue(VehicleModelCatalog.firmwareProfiles(for: "ZZZZXXXXXXXXXX").isEmpty)

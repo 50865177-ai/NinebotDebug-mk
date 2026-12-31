@@ -61,7 +61,9 @@ final class FirmwareCatalogIntegrityTests: XCTestCase {
     func testSerialPrefixesMapToManualProfiles() {
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0PDBI2446J5329"), [.nzmix])
         XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "N9DFD2331J0242"), [.f90m])
+        XCTAssertEqual(VehicleModelCatalog.firmwareProfiles(for: "0KDAF2451J0248"), [.f2z110])
         XCTAssertEqual(VehicleModelCatalog.displayName("0PDBI2446J5329"), "Nz MIX")
         XCTAssertEqual(VehicleModelCatalog.displayName("N9DFD2331J0242"), "F90/老款FZ")
+        XCTAssertEqual(VehicleModelCatalog.displayName("0KDAF2451J0248"), "F2z 110")
     }
 }
